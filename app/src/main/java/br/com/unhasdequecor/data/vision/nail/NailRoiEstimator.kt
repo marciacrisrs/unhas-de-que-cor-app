@@ -42,12 +42,15 @@ class NailRoiEstimator @Inject constructor() {
             mcpY = mcp.y,
         )
         if (!NailPlateCalibration.isUsablePlate(plate)) return null
+        // A placa anatômica decide se o dedo é usável e a confiança; a ROI e o polígono usam o
+        // prior de busca, que cobre a borda livre de unhas longas.
+        val search = NailPlateCalibration.segmentationPlate(finger, tip = tip, dip = dip, pip = pip, mcp = mcp)
         val tipDip = ImageCoordinates.distancePx(tip, dip)
         val tipPip = ImageCoordinates.distancePx(tip, pip)
         val tipMcp = ImageCoordinates.distancePx(tip, mcp)
-        val polygon = NailPlateContour.buildSixPoint(plate)
-        val nailLen = plate.lengthPx
-        val nailWidth = plate.widthPx
+        val polygon = NailPlateContour.buildSixPoint(search)
+        val nailLen = search.lengthPx
+        val nailWidth = search.widthPx
         val pad = max(nailWidth, nailLen) * PAD_SCALE + PAD_EXTRA
         var minX = Float.MAX_VALUE
         var minY = Float.MAX_VALUE
@@ -70,9 +73,9 @@ class NailRoiEstimator @Inject constructor() {
             tipDip = tipDip,
             tipPip = tipPip,
             tipMcp = tipMcp,
-            nailLen = nailLen,
+            nailLen = plate.lengthPx,
             rawLengthPx = plate.rawLengthPx,
-            nailWidth = nailWidth,
+            nailWidth = plate.widthPx,
             thumbMode = plate.thumbMode,
             facing = plate.facing,
             presence = hand.presenceScore,
@@ -81,11 +84,11 @@ class NailRoiEstimator @Inject constructor() {
             finger = finger,
             bounds = bounds,
             polygon = polygon,
-            axisFromDip = PixelPoint(plate.axisStartX, plate.axisStartY),
+            axisFromDip = PixelPoint(search.axisStartX, search.axisStartY),
             axisToTip = PixelPoint(tip.x, tip.y),
             lengthPx = nailLen,
             widthPx = nailWidth,
-            rotationDegrees = plate.rotationDegrees,
+            rotationDegrees = search.rotationDegrees,
             geometricConfidence = geometricConfidence,
         )
     }

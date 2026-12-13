@@ -10,6 +10,7 @@
 - Cada dedo escolhe o componente da máscara pela placa calibrada e pela ponta do dedo, não mais "o maior do recorte"; o polegar deixa de pintar a unha do indicador
 - Uma mesma placa nunca é pintada por dois dedos; o dedo que perde aparece no diagnóstico como `plate_claimed_by_closer_finger`
 - Download do modelo de segmentação confere o SHA-256 antes de entrar no build
+- A região onde o modelo procura a unha cobre a borda livre de unhas longas e, no polegar, segue a falange distal; o overlay ao vivo continua na placa anatômica
 
 ## 1.0.13 — (versionCode 14)
 

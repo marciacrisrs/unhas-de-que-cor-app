@@ -18,6 +18,7 @@ DUMP_DIR (optional) receives each finger's probability crop plus the prototype's
 choice, used to check the Kotlin NailComponentSelector against this prototype.
 """
 import math
+import os
 import sys
 import json
 import numpy as np
@@ -33,7 +34,7 @@ MODEL = sys.argv[2]
 OUT = sys.argv[3]
 
 FINGERS = {  # name: (mcp, pip, dip, tip), width scale, length scale
-    "THUMB": ((1, 2, 3, 4), 0.88, 0.75),
+    "THUMB": ((2, 3, 3, 4), 0.88, 0.75),  # same indices as Finger.THUMB (MCP, IP, IP, TIP)
     "INDEX": ((5, 6, 7, 8), 0.88, 0.94),
     "MIDDLE": ((9, 10, 11, 12), 0.75, 0.96),
     "RING": ((13, 14, 15, 16), 0.88, 0.94),
@@ -41,8 +42,23 @@ FINGERS = {  # name: (mcp, pip, dip, tip), width scale, length scale
 }
 
 
-def plate(finger, tip, dip, pip, mcp):
+# Segmentation search prior (NailPlateCalibration.segmentationPlate): for open fingers and the
+# thumb the plate reaches past the TIP landmark and is longer, and the thumb axis starts at the
+# IP joint, so long nails are inside the prior that the model crop, the component choice and
+# the boundary refiner use. The live overlay keeps the anatomical plate.
+# NAIL_PRIOR=anatomical reproduces the numbers from before this prior.
+SEARCH = os.environ.get("NAIL_PRIOR", "search") != "anatomical"
+SEARCH_TIP_SHIFT = 0.40
+SEARCH_LENGTH_SCALE = 1.20
+SEARCH_WIDTH_SCALE = 0.90
+
+
+def plate(finger, tip, dip, pip, mcp, search=None):
+    search = SEARCH if search is None else search
     _, ws, ls = FINGERS[finger]
+    anatomical = plate(finger, tip, dip, pip, mcp, search=False) if search else None
+    if search and finger == "THUMB":
+        mcp = dip  # thumb axis from the IP joint instead of the MCP
     d = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
     tip_dip, tip_pip = d(tip, dip), d(tip, pip)
     thumb = finger == "THUMB"
@@ -61,17 +77,25 @@ def plate(finger, tip, dip, pip, mcp):
     n = max(math.hypot(dx, dy), 1)
     ux, uy = dx / n, dy / n
     px, py = -uy, ux
+    end = tip
+    if search and not facing:
+        shift = raw * SEARCH_TIP_SHIFT
+        end = (tip[0] + ux * shift, tip[1] + uy * shift)
+        length *= SEARCH_LENGTH_SCALE
+        width *= SEARCH_LENGTH_SCALE * SEARCH_WIDTH_SCALE
     plen = length * 0.98
-    cut = (tip[0] - ux * plen, tip[1] - uy * plen)
+    cut = (end[0] - ux * plen, end[1] - uy * plen)
     midt = 0.5 + 0.16 * 0.5
-    mid = (cut[0] + (tip[0] - cut[0]) * midt, cut[1] + (tip[1] - cut[1]) * midt)
+    mid = (cut[0] + (end[0] - cut[0]) * midt, cut[1] + (end[1] - cut[1]) * midt)
     hw = width / 2
     short = length / max(width, 1) < 1.28
     mf = 0.94 if short else 0.96
     off = lambda p, dist: (p[0] + px * dist, p[1] + py * dist)
-    poly = [off(tip, hw * 0.88), off(mid, hw * mf), off(cut, hw * 0.9),
-            off(cut, -hw * 0.9), off(mid, -hw * mf), off(tip, -hw * 0.88)]
+    poly = [off(end, hw * 0.88), off(mid, hw * mf), off(cut, hw * 0.9),
+            off(cut, -hw * 0.9), off(mid, -hw * mf), off(end, -hw * 0.88)]
     usable = math.hypot(tip[0] - start[0], tip[1] - start[1]) >= (14 if thumb else (12 if facing else 10)) and raw_len >= 14 * 0.85
+    if anatomical is not None:
+        usable = anatomical["usable"]  # which fingers are usable does not change
     return dict(poly=poly, length=length, width=width, start=start, tip=tip, usable=usable)
 
 
