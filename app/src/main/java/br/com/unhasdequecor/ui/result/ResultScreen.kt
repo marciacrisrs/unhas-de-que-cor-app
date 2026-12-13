@@ -106,7 +106,7 @@ fun ResultScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ResultTopBar(onBack: () -> Unit) {
+internal fun ResultTopBar(onBack: () -> Unit) {
     TopAppBar(
         title = {
             Text("Sua cor ideal", style = MaterialTheme.typography.titleLarge)
@@ -126,9 +126,9 @@ private fun ResultTopBar(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ResultSuccessContent(
+internal fun ResultSuccessContent(
     state: ResultUiState,
-    nailTryOnPipeline: NailTryOnPipeline,
+    nailTryOnPipeline: NailTryOnPipeline?,
     onOpenHandReference: () -> Unit,
     onOpenLiveTryOn: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -249,13 +249,14 @@ private fun ResultSuccessContent(
 private fun ResultTryOnHero(
     state: ResultUiState,
     color: NailColor,
-    nailTryOnPipeline: NailTryOnPipeline,
+    nailTryOnPipeline: NailTryOnPipeline?,
     onToggleFavorite: () -> Unit,
     onOpenHandReference: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxWidth()) {
         val handPath = state.handLocalPath
-        if (handPath != null) {
+        // Sem pipeline (testes visuais), mostra o mesmo espaço reservado de quem não tem foto da mão.
+        if (handPath != null && nailTryOnPipeline != null) {
             HandTryOnPreview(
                 imagePath = handPath,
                 revision = state.handRevision,

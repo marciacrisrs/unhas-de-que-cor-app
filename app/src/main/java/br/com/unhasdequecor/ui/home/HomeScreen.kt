@@ -89,6 +89,41 @@ fun HomeScreen(
         label = "homeFade",
     )
 
+    HomeContent(
+        state = state,
+        actions = HomeActions(
+            onChooseByContext = onChooseByContext,
+            onChooseForMe = onChooseForMe,
+            onOpenStyle = onOpenStyle,
+            onOpenHistory = onOpenHistory,
+            onOpenFavorites = onOpenFavorites,
+            onOpenHandReference = onOpenHandReference,
+            onOpenInspiration = onOpenInspiration,
+        ),
+        snackbarHostState = snackbarHostState,
+        contentAlpha = alpha,
+    )
+}
+
+/** Callbacks da Home, agrupados para o conteúdo poder ser renderizado sem ViewModel. */
+internal data class HomeActions(
+    val onChooseByContext: () -> Unit = {},
+    val onChooseForMe: () -> Unit = {},
+    val onOpenStyle: () -> Unit = {},
+    val onOpenHistory: () -> Unit = {},
+    val onOpenFavorites: () -> Unit = {},
+    val onOpenHandReference: () -> Unit = {},
+    val onOpenInspiration: (colorId: String) -> Unit = {},
+)
+
+/** Conteúdo da Home sem ViewModel: usado pela tela e pelos testes visuais. */
+@Composable
+internal fun HomeContent(
+    state: HomeUiState,
+    actions: HomeActions,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    contentAlpha: Float = 1f,
+) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
@@ -99,7 +134,7 @@ fun HomeScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp)
-                .alpha(alpha),
+                .alpha(contentAlpha),
         ) {
             BrandHeader(lockupHeight = 64.dp)
             Spacer(modifier = Modifier.height(12.dp))
@@ -113,7 +148,7 @@ fun HomeScreen(
                     subtitle = "Receba a cor ideal para o seu momento",
                     icon = Icons.Outlined.Palette,
                     emphasized = true,
-                    onClick = onChooseByContext,
+                    onClick = actions.onChooseByContext,
                     modifier = Modifier.weight(1f),
                 )
                 HeroActionCard(
@@ -121,7 +156,7 @@ fun HomeScreen(
                     subtitle = "Surpreenda-se com uma cor incrível",
                     icon = Icons.Outlined.AutoAwesome,
                     emphasized = false,
-                    onClick = onChooseForMe,
+                    onClick = actions.onChooseForMe,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -132,7 +167,7 @@ fun HomeScreen(
                     title = inspiration.name,
                     subtitle = inspiration.description,
                     polishColor = Color(inspiration.hex),
-                    onClick = { onOpenInspiration(inspiration.id) },
+                    onClick = { actions.onOpenInspiration(inspiration.id) },
                 )
             }
 
@@ -147,17 +182,17 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ExploreTile("Por contexto", Icons.Outlined.Event, onChooseByContext, Modifier.weight(1f))
-                ExploreTile("Estilo", Icons.Outlined.Checkroom, onOpenStyle, Modifier.weight(1f))
-                ExploreTile("Favoritos", Icons.Outlined.FavoriteBorder, onOpenFavorites, Modifier.weight(1f))
-                ExploreTile("Histórico", Icons.Outlined.History, onOpenHistory, Modifier.weight(1f))
+                ExploreTile("Por contexto", Icons.Outlined.Event, actions.onChooseByContext, Modifier.weight(1f))
+                ExploreTile("Estilo", Icons.Outlined.Checkroom, actions.onOpenStyle, Modifier.weight(1f))
+                ExploreTile("Favoritos", Icons.Outlined.FavoriteBorder, actions.onOpenFavorites, Modifier.weight(1f))
+                ExploreTile("Histórico", Icons.Outlined.History, actions.onOpenHistory, Modifier.weight(1f))
             }
 
             if (state.showHandInvite) {
                 Spacer(modifier = Modifier.height(10.dp))
                 HandReferenceInviteCard(
                     isSampleHand = state.isSampleHand,
-                    onClick = onOpenHandReference,
+                    onClick = actions.onOpenHandReference,
                 )
             }
 
@@ -165,7 +200,7 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 RecentChoicesCard(
                     recentColors = state.recentColors,
-                    onOpenHistory = onOpenHistory,
+                    onOpenHistory = actions.onOpenHistory,
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
