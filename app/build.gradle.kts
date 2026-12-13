@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -183,7 +186,7 @@ tasks.register("downloadNailSegmentationModel") {
     doLast {
         // Local to the action so the configuration cache never has to serialize the script.
         fun sha256Of(file: File): String {
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val digest = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
@@ -198,7 +201,7 @@ tasks.register("downloadNailSegmentationModel") {
         if (target.exists() && sha256Of(target) == expected) return@doLast
         target.parentFile.mkdirs()
         val partial = File(target.parentFile, "${target.name}.part")
-        java.net.URI(url).toURL().openStream().use { input ->
+        URI(url).toURL().openStream().use { input ->
             partial.outputStream().use { output -> input.copyTo(output) }
         }
         val actual = sha256Of(partial)
