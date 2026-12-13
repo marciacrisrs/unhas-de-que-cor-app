@@ -79,7 +79,7 @@ Com token configurado:
 ./gradlew sonar
 ```
 
-No CI o passo Sonar só roda se o secret `SONAR_TOKEN` existir.  
+O CI não roda o Sonar; a análise é local, com o comando acima.  
 Setup completo: [`docs/sonar.md`](docs/sonar.md).  
 Avaliação dos especialistas (painel + backlog): [`docs/avaliacao-especialistas.md`](docs/avaliacao-especialistas.md).
 
