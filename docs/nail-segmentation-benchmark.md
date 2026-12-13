@@ -87,3 +87,29 @@ Causa: o ponto-semente era o meio do eixo DIP→TIP, que nessas poses cai na pel
 Correção: `NailComponentSelector` pontua cada componente pela sobreposição com o polígono da placa e pela distância até a ponta do dedo, e nunca cai para "o maior"; `NailMaskConflictResolver` garante que uma placa fique com um dedo só (o de ponta mais próxima). A versão Kotlin do seletor foi conferida contra o protótipo Python nos 30 recortes (30/30).
 
 Observação para a Etapa 3 da #114: nas 6 fotos o polígono calibrado da placa fica deslocado para trás (em direção à articulação) e é mais curto que unhas longas. O modelo compensa porque o recorte tem contexto ×1,75; a calibração não foi alterada aqui.
+
+## Posição da placa estimada (Etapa 3 da #114, dez/2026)
+
+O polígono que guia a segmentação (`NailRoi.polygon`) agora sai de `NailPlateCalibration.segmentationPlate`, não mais da placa anatômica. Ele define o recorte do modelo, o componente escolhido por `NailComponentSelector` e até onde `StrictNailPlateBoundaryRefiner` deixa a máscara crescer.
+
+Medição nas 6 fotos de `hand_samples`, contra a máscara de referência (`clara_vermelho`) e as máscaras do modelo já sem duplicatas (demais fotos):
+
+| | Placa anatômica | Placa de busca |
+|---|---|---|
+| IoU médio placa × unha, dedos | 0,43 | 0,60 (mínimo 0,40) |
+| IoU médio placa × unha, polegar | 0,03 | 0,19 |
+| Dedos pintados / pares duplicados (6 fotos) | 30 / 0 | 30 / 0 |
+| IoU da imagem em `clara_vermelho` | 0,843 | 0,855 |
+
+Causa: nas fotos a unha passa da landmark TIP (borda livre de unhas longas) e a placa anatômica para exatamente na TIP; o polegar usava o eixo MCP→TIP, que aponta para a base do dedo.
+
+Mudança:
+
+- dedos abertos: a placa de busca avança 0,40 × o eixo além da TIP, é 1,20× mais longa e 1,08× mais larga (`SEARCH_TIP_SHIFT`, `SEARCH_LENGTH_SCALE`, `SEARCH_WIDTH_SCALE`); os valores vieram de uma grade e se mantiveram melhores em cada foto deixada de fora (leave-one-out);
+- polegar: eixo IP→TIP (falange distal);
+- dedo de frente (unha voltada para a câmera): placa anatômica, sem mudança;
+- o overlay ao vivo (`NailLandmarkMapper`) e a decisão de qual dedo é usável continuam com a placa anatômica.
+
+No script, o polegar usava os índices 1–4 (CMC) em vez dos do app (`Finger.THUMB`: 2, 3, 3, 4); corrigido. `NAIL_PRIOR=anatomical` reproduz os números da placa anatômica.
+
+Limite conhecido: as 6 fotos têm unhas longas. Unhas curtas não foram medidas; nelas a placa de busca fica maior que a unha e quem limita a pintura é a máscara do modelo.
