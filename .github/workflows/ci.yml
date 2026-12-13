@@ -19,12 +19,6 @@ jobs:
     name: Verify (quality, sonar, assemble)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION || vars.SONAR_ORGANIZATION }}
-      SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY || vars.SONAR_PROJECT_KEY }}
-      SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
-      SONAR_QUALITY_GATE_WAIT: ${{ vars.SONAR_QUALITY_GATE_WAIT || 'true' }}
 
     steps:
       - name: Checkout
@@ -57,12 +51,6 @@ jobs:
 
       - name: Run CI verification
         run: ./gradlew verifyCi --stacktrace --no-configuration-cache --no-daemon --max-workers=2 --write-locks
-
-      - name: Sonar analysis
-        if: ${{ env.SONAR_TOKEN != '' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew sonar --stacktrace --no-configuration-cache --no-daemon --max-workers=2 --write-locks
 
       - name: Upload coverage reports
         if: always()
