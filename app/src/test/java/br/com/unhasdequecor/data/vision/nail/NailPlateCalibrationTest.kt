@@ -469,18 +469,18 @@ class NailPlateCalibrationTest {
     }
 
     @Test
-    fun segmentationPlate_thumb_startsAtIpJoint() {
+    fun segmentationPlate_thumb_keepsMcpAxisAndReachesPastTip() {
         val tip = ImageCoordinates.PixelPoint(80f, 100f)
         val ip = ImageCoordinates.PixelPoint(120f, 140f)
         val mcp = ImageCoordinates.PixelPoint(180f, 220f)
         val search = NailPlateCalibration.segmentationPlate(Finger.THUMB, tip, ip, ip, mcp)
-        assertThat(search.thumbMode).isTrue()
-        assertThat(search.axisStartX).isEqualTo(ip.x)
-        assertThat(search.axisStartY).isEqualTo(ip.y)
         val anatomical = NailPlateCalibration.plateFromPixels(
             Finger.THUMB, tip.x, tip.y, ip.x, ip.y, ip.x, ip.y, mcp.x, mcp.y,
         )
-        // The MCP axis spans two phalanges and makes the plate much longer than the nail.
-        assertThat(search.lengthPx).isLessThan(anatomical.lengthPx * NailPlateCalibration.SEARCH_LENGTH_SCALE)
+        assertThat(search.thumbMode).isTrue()
+        assertThat(search.axisStartX).isEqualTo(anatomical.axisStartX)
+        assertThat(search.axisStartY).isEqualTo(anatomical.axisStartY)
+        assertThat(search.lengthPx).isWithin(0.01f).of(anatomical.lengthPx * NailPlateCalibration.SEARCH_LENGTH_SCALE)
+        assertThat(search.overshootPx).isGreaterThan(0f)
     }
 }

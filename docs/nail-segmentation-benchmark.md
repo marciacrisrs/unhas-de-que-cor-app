@@ -97,19 +97,35 @@ Medição nas 6 fotos de `hand_samples`, contra a máscara de referência (`clar
 | | Placa anatômica | Placa de busca |
 |---|---|---|
 | IoU médio placa × unha, dedos | 0,43 | 0,60 (mínimo 0,40) |
-| IoU médio placa × unha, polegar | 0,03 | 0,19 |
+| IoU médio placa × unha, polegar (eixo IP→TIP, revertido depois; ver abaixo) | 0,03 | 0,19 |
 | Dedos pintados / pares duplicados (6 fotos) | 30 / 0 | 30 / 0 |
-| IoU da imagem em `clara_vermelho` | 0,843 | 0,855 |
+| IoU da imagem em `clara_vermelho` | 0,843 | 0,855 (0,860 com o polegar no eixo MCP→TIP) |
 
 Causa: nas fotos a unha passa da landmark TIP (borda livre de unhas longas) e a placa anatômica para exatamente na TIP; o polegar usava o eixo MCP→TIP, que aponta para a base do dedo.
 
 Mudança:
 
 - dedos abertos: a placa de busca avança 0,40 × o eixo além da TIP, é 1,20× mais longa e 1,08× mais larga (`SEARCH_TIP_SHIFT`, `SEARCH_LENGTH_SCALE`, `SEARCH_WIDTH_SCALE`); os valores vieram de uma grade e se mantiveram melhores em cada foto deixada de fora (leave-one-out);
-- polegar: eixo IP→TIP (falange distal);
+- polegar: mantém o eixo MCP→TIP e recebe a mesma extensão da ponta (o eixo IP→TIP da primeira versão foi revertido; ver "Unhas curtas");
 - dedo de frente (unha voltada para a câmera): placa anatômica, sem mudança;
 - o overlay ao vivo (`NailLandmarkMapper`) e a decisão de qual dedo é usável continuam com a placa anatômica.
 
 No script, o polegar usava os índices 1–4 (CMC) em vez dos do app (`Finger.THUMB`: 2, 3, 3, 4); corrigido. `NAIL_PRIOR=anatomical` reproduz os números da placa anatômica.
 
 Limite conhecido: as 6 fotos têm unhas longas. Unhas curtas não foram medidas; nelas a placa de busca fica maior que a unha e quem limita a pintura é a máscara do modelo.
+
+## Unhas curtas (dez/2026)
+
+As fotos de `hand_samples` só têm unhas longas. Para unhas curtas foi usada uma base pública CC0 (`vpapenko/nails-segmentation-dataset`, 52 fotos com máscara, quase todas de unhas naturais curtas), só para medir; nada dela entra no repositório. A mão foi detectada em 33 fotos. A máscara final foi aproximada como componente escolhido ∩ polígono da placa dilatado (~12% da largura), no lugar do `StrictNailPlateBoundaryRefiner` + `NailPlateMaskBoundaryGuard`, que dependem de `Bitmap`.
+
+| 33 fotos | Placa anatômica | Busca com polegar IP→TIP (#151) | Busca com polegar MCP→TIP (atual) |
+|---|---|---|---|
+| IoU médio | 0,508 | 0,660 | 0,696 |
+| Precisão (pintado que é unha) | 0,859 | 0,816 | 0,873 |
+| Recall | 0,536 | 0,726 | 0,739 |
+| Precisão só do polegar | 0,796 | 0,678 | 0,902 |
+| IoU nas 5 fotos em que a unha termina até 0,2 do eixo além da TIP | 0,457 | 0,400 | 0,485 |
+
+Mesmo em unhas curtas a unha costuma passar da landmark TIP (mediana de 0,30 do eixo DIP→TIP), por isso a extensão da ponta ajuda também nelas. O eixo IP→TIP no polegar fazia a placa cobrir a polpa do dedo em fotos de mão aberta ou de lado e pintava pele; voltou para MCP→TIP.
+
+A medição reutilizou as funções de `tools/benchmark_nail_component_selection.py` (com `NAIL_PRIOR=anatomical` e sem ele) sobre as fotos e máscaras da base; o script de comparação em si não entrou no repositório.

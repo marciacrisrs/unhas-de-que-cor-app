@@ -51,16 +51,16 @@ class NailRoiEstimatorTest {
     }
 
     @Test
-    fun `thumb roi uses the ip to tip axis of the distal phalanx`() {
+    fun `thumb uses mcp to tip axis instead of collapsed dip`() {
         val hand = openHand(800, 1200)
         val thumb = estimator.estimate(hand, Finger.THUMB)
         assertThat(thumb).isNotNull()
         assertThat(thumb!!.geometricConfidence).isGreaterThan(0.3f)
         assertThat(thumb.lengthPx).isGreaterThan(20f)
         assertThat(thumb.widthPx).isGreaterThan(14f)
-        val ip = ImageCoordinates.toPixel(hand.point(Finger.THUMB.dipIndex), 800, 1200)
-        assertThat(thumb.axisFromDip.x).isWithin(0.5f).of(ip.x)
-        assertThat(thumb.axisFromDip.y).isWithin(0.5f).of(ip.y)
+        val mcp = ImageCoordinates.toPixel(hand.point(Finger.THUMB.mcpIndex), 800, 1200)
+        assertThat(thumb.axisFromDip.x).isWithin(0.5f).of(mcp.x)
+        assertThat(thumb.axisFromDip.y).isWithin(0.5f).of(mcp.y)
     }
 
     @Test

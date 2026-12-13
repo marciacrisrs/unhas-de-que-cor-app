@@ -157,10 +157,11 @@ object NailPlateCalibration {
     }
 
     /**
-     * Placa usada para localizar a unha na segmentação. O polegar mede o eixo a partir da
-     * articulação IP (a falange distal), não do MCP, que estica a placa por cima da pele. Em
-     * dedos que não estão de frente para a câmera, a ponta avança [SEARCH_TIP_SHIFT] do eixo além
-     * do TIP e a placa fica [SEARCH_LENGTH_SCALE] vezes mais longa. Dedos de frente não mudam.
+     * Placa usada para localizar a unha na segmentação. Parte da placa anatômica (o polegar
+     * mantém o eixo MCP→TIP) e, em dedos que não estão de frente para a câmera, a ponta avança
+     * [SEARCH_TIP_SHIFT] do eixo além do TIP e a placa fica [SEARCH_LENGTH_SCALE] vezes mais
+     * longa. Dedos de frente não mudam. O eixo IP→TIP no polegar foi testado e pintou pele em
+     * fotos de unhas curtas (ver docs/nail-segmentation-benchmark.md).
      * Quem decide se o dedo é usável continua sendo [plateFromPixels].
      */
     fun segmentationPlate(
@@ -170,8 +171,7 @@ object NailPlateCalibration {
         pip: ImageCoordinates.PixelPoint,
         mcp: ImageCoordinates.PixelPoint,
     ): PlateGeometry {
-        val axisRoot = if (finger == Finger.THUMB) dip else mcp
-        val base = plateFromPixels(finger, tip.x, tip.y, dip.x, dip.y, pip.x, pip.y, axisRoot.x, axisRoot.y)
+        val base = plateFromPixels(finger, tip.x, tip.y, dip.x, dip.y, pip.x, pip.y, mcp.x, mcp.y)
         if (base.facing) return base
         val dirX = tip.x - base.axisStartX
         val dirY = tip.y - base.axisStartY
