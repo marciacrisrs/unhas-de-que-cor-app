@@ -7,6 +7,9 @@
 - Largura do centro do almond ficou conservadora para reduzir spill nas pregas periungueais
 - Nova barreira final recorta qualquer alpha do feather que tenha escapado do polígono anatômico antes do recolor
 - Testes de regressão cobrem ponta da placa e alpha fora da placa
+- Cada dedo escolhe o componente da máscara pela placa calibrada e pela ponta do dedo, não mais "o maior do recorte"; o polegar deixa de pintar a unha do indicador
+- Uma mesma placa nunca é pintada por dois dedos; o dedo que perde aparece no diagnóstico como `plate_claimed_by_closer_finger`
+- Download do modelo de segmentação confere o SHA-256 antes de entrar no build
 
 ## 1.0.13 — (versionCode 14)
 
