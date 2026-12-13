@@ -27,7 +27,7 @@ jobs:
       - run: chmod +x gradlew
       - name: Write verification metadata
         run: >
-          ./gradlew --write-verification-metadata sha256 --no-configuration-cache --no-daemon --max-workers=2
+          ./gradlew --write-verification-metadata sha256 --no-configuration-cache --no-daemon --max-workers=2 --write-locks
           --init-script .github/ci/resolve-all.init.gradle.kts
           verifyCi assembleDebugAndroidTest :app:assembleDebug resolveAllForVerification --continue
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
