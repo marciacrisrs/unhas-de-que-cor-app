@@ -3,7 +3,6 @@ package br.com.unhasdequecor.data.vision.nail
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
-import br.com.unhasdequecor.data.vision.nail.ImageCoordinates.PixelPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
@@ -87,17 +86,15 @@ class TfliteNailPlateSegmenter @Inject constructor(
             contextBounds = contextRect,
         )
 
-        val midpoint = PixelPoint(
-            x = (roi.axisFromDip.x + roi.axisToTip.x) * 0.5f,
-            y = (roi.axisFromDip.y + roi.axisToTip.y) * 0.5f,
-        )
-        val cleaned = keepNailComponent(
-            alpha = fullMask,
-            width = contextRect.width(),
-            height = contextRect.height(),
-            seed = midpoint,
-            originX = contextRect.left,
-            originY = contextRect.top,
+        val cleaned = NailComponentSelector.select(
+            field = NailComponentSelector.Field(
+                alpha = fullMask,
+                width = contextRect.width(),
+                height = contextRect.height(),
+                originX = contextRect.left,
+                originY = contextRect.top,
+            ),
+            roi = roi,
         ) ?: return null
 
         val seedMask = NailMask(
@@ -286,96 +283,6 @@ class TfliteNailPlateSegmenter @Inject constructor(
         )
     }
 
-    private fun keepNailComponent(
-        alpha: ByteArray,
-        width: Int,
-        height: Int,
-        seed: PixelPoint,
-        originX: Int,
-        originY: Int,
-    ): ByteArray? {
-        // Natural nails can produce a weaker model response than painted nails.
-        // Start conservatively, then relax only when the strict mask contains no
-        // component. This keeps painted-nail precision while recovering low-
-        // contrast natural plates instead of reporting a false "no nail".
-        for (threshold in MODEL_THRESHOLDS) {
-            val selected = selectComponent(
-                alpha = alpha,
-                width = width,
-                height = height,
-                seed = seed,
-                originX = originX,
-                originY = originY,
-                threshold = threshold,
-            ) ?: continue
-            if (selected.size >= MIN_COMPONENT_PIXELS) {
-                val result = ByteArray(alpha.size)
-                for (index in selected) result[index] = alpha[index]
-                return result
-            }
-        }
-        return null
-    }
-
-    private fun selectComponent(
-        alpha: ByteArray,
-        width: Int,
-        height: Int,
-        seed: PixelPoint,
-        originX: Int,
-        originY: Int,
-        threshold: Int,
-    ): IntArray? {
-        val binary = BooleanArray(alpha.size) {
-            (alpha[it].toInt() and 0xFF) >= threshold
-        }
-        val seedX = (seed.x - originX).roundToInt().coerceIn(0, width - 1)
-        val seedY = (seed.y - originY).roundToInt().coerceIn(0, height - 1)
-        val seedIndex = seedY * width + seedX
-        val visited = BooleanArray(binary.size)
-        val queue = IntArray(binary.size)
-        var best: IntArray? = null
-        var bestContainsSeed = false
-
-        for (start in binary.indices) {
-            if (!binary[start] || visited[start]) continue
-            var componentHead = 0
-            var componentTail = 0
-            queue[componentTail++] = start
-            visited[start] = true
-            val points = ArrayList<Int>()
-            var containsSeed = false
-            while (componentHead < componentTail) {
-                val current = queue[componentHead++]
-                points += current
-                containsSeed = containsSeed || current == seedIndex
-                val x = current % width
-                val y = current / width
-                for (neighbor in neighbors(x, y, width, height)) {
-                    if (binary[neighbor] && !visited[neighbor]) {
-                        visited[neighbor] = true
-                        queue[componentTail++] = neighbor
-                    }
-                }
-            }
-            if (containsSeed || best == null || (!bestContainsSeed && points.size > best!!.size)) {
-                best = points.toIntArray()
-                bestContainsSeed = containsSeed
-            }
-        }
-        return best
-    }
-
-    private fun neighbors(x: Int, y: Int, width: Int, height: Int): IntArray {
-        val result = IntArray(4)
-        var count = 0
-        if (x > 0) result[count++] = y * width + x - 1
-        if (x + 1 < width) result[count++] = y * width + x + 1
-        if (y > 0) result[count++] = (y - 1) * width + x
-        if (y + 1 < height) result[count++] = (y + 1) * width + x
-        return result.copyOf(count)
-    }
-
     private fun validBounds(bounds: ImageCoordinates.PixelRect, image: Bitmap): Boolean =
         bounds.left >= 0 && bounds.top >= 0 &&
             bounds.right <= image.width && bounds.bottom <= image.height
@@ -393,8 +300,6 @@ class TfliteNailPlateSegmenter @Inject constructor(
         const val INFERENCE_THREADS = 2
         const val CHANNELS = 3
         const val MIN_SIZE = 12
-        val MODEL_THRESHOLDS = intArrayOf(128, 96, 64)
-        const val MIN_COMPONENT_PIXELS = 12
         const val MAX_SEGMENT_CHANNELS = 4
     }
 }

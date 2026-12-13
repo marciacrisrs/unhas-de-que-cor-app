@@ -277,11 +277,14 @@ class NailTryOnPipeline @Inject constructor(
                 mask = mask,
                 confidence = confidence,
             )
-            diagnostics += NailMaskDiagnostics.from(nail)
             nail
         }
+        val resolution = NailMaskConflictResolver.resolve(detected)
+        droppedBySegmentation += resolution.dropped.size
+        diagnostics += resolution.dropped.map { NailMaskDiagnostics.rejectedSharedPlate(it.roi) }
+        diagnostics += resolution.kept.map { NailMaskDiagnostics.from(it) }
         return SegmentedNails(
-            nails = detected,
+            nails = resolution.kept,
             diagnostics = diagnostics,
             droppedByRoi = droppedByRoi,
             droppedByNail = droppedByNail,

@@ -73,6 +73,14 @@ object NailMaskDiagnostics {
             geometricConfidence = roi.geometricConfidence,
         )
 
+    /** Another finger kept this plate; see [NailMaskConflictResolver]. */
+    fun rejectedSharedPlate(roi: NailRoi): NailMaskDiagnostic =
+        base(roi).copy(
+            stage = NailDiagnosticStage.SEGMENTATION_REJECTED,
+            rejectionReason = "plate_claimed_by_closer_finger",
+            geometricConfidence = roi.geometricConfidence,
+        )
+
     fun rejectedBoundaryGuard(roi: NailRoi, rawFill: Float, guardedFill: Float): NailMaskDiagnostic =
         base(roi).copy(
             filledRatio = guardedFill,

@@ -68,3 +68,22 @@ Para o modo Live, a meta posterior à precisão é:
 - evitar alocações de `Bitmap` por frame.
 
 A performance não deve ser otimizada antes de existir uma segmentação correta; depois disso ela passa a ser um gate de produção.
+
+## Seleção da unha por dedo (dez/2026)
+
+`tools/benchmark_nail_component_selection.py` roda o modelo TFLite do app nas 6 fotos de `hand_samples`, com a mesma ROI, o mesmo recorte de contexto (×1,75) e os mesmos limiares do `TfliteNailPlateSegmenter`, e compara como cada dedo escolhe o componente da máscara. Mede só a escolha do componente, antes dos refinadores (`StrictNailPlateBoundaryRefiner`, `NailContourEdgeSpecialist`), que dependem de `Bitmap` e não rodam fora do Android.
+
+| Foto | Antes: dedos com máscara / pares pintando a mesma unha | Depois |
+|---|---|---|
+| clara_vermelho | 5 / 1 (IoU da imagem 0,778) | 5 / 0 (IoU 0,841) |
+| media_rosa | 5 / 1 | 4 / 0 (polegar fica sem pintura) |
+| morena_clara_coral | 5 / 1 | 5 / 0 |
+| morena_nude | 5 / 1 | 5 / 0 |
+| retinta_polegar | 5 / 0 | 5 / 0 |
+| retinta_vinho | 5 / 1 | 5 / 0 |
+
+Causa: o ponto-semente era o meio do eixo DIP→TIP, que nessas poses cai na pele; sem componente sob a semente, a regra pegava o maior componente do recorte, quase sempre a unha do indicador. O polegar pintava a unha do indicador e a unha real do polegar ficava sem cor.
+
+Correção: `NailComponentSelector` pontua cada componente pela sobreposição com o polígono da placa e pela distância até a ponta do dedo, e nunca cai para "o maior"; `NailMaskConflictResolver` garante que uma placa fique com um dedo só (o de ponta mais próxima). A versão Kotlin do seletor foi conferida contra o protótipo Python nos 30 recortes (30/30).
+
+Observação para a Etapa 3 da #114: nas 6 fotos o polígono calibrado da placa fica deslocado para trás (em direção à articulação) e é mais curto que unhas longas. O modelo compensa porque o recorte tem contexto ×1,75; a calibração não foi alterada aqui.
