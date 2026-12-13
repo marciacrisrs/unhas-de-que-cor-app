@@ -43,9 +43,9 @@ FINGERS = {  # name: (mcp, pip, dip, tip), width scale, length scale
 
 
 # Segmentation search prior (NailPlateCalibration.segmentationPlate): for open fingers and the
-# thumb the plate reaches past the TIP landmark and is longer, and the thumb axis starts at the
-# IP joint, so long nails are inside the prior that the model crop, the component choice and
-# the boundary refiner use. The live overlay keeps the anatomical plate.
+# thumb (still on its MCP->TIP axis) the plate reaches past the TIP landmark and is longer, so
+# the free edge is inside the prior that the model crop, the component choice and the boundary
+# refiner use. The live overlay keeps the anatomical plate.
 # NAIL_PRIOR=anatomical reproduces the numbers from before this prior.
 SEARCH = os.environ.get("NAIL_PRIOR", "search") != "anatomical"
 SEARCH_TIP_SHIFT = 0.40
@@ -57,8 +57,6 @@ def plate(finger, tip, dip, pip, mcp, search=None):
     search = SEARCH if search is None else search
     _, ws, ls = FINGERS[finger]
     anatomical = plate(finger, tip, dip, pip, mcp, search=False) if search else None
-    if search and finger == "THUMB":
-        mcp = dip  # thumb axis from the IP joint instead of the MCP
     d = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])
     tip_dip, tip_pip = d(tip, dip), d(tip, pip)
     thumb = finger == "THUMB"
