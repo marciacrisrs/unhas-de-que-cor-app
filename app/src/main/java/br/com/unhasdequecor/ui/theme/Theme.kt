@@ -13,22 +13,22 @@ import androidx.compose.ui.platform.LocalContext
 private val LightColorScheme = lightColorScheme(
     primary = BrandAction,
     onPrimary = BrandOnAction,
-    primaryContainer = BrandSoftSurface,
+    primaryContainer = BrandBlush,
     onPrimaryContainer = BrandInk,
     secondary = BrandFun,
-    onSecondary = BrandInk,
+    onSecondary = BrandOnFun,
     secondaryContainer = BrandSoftSurface,
     onSecondaryContainer = BrandInk,
-    tertiary = BrandFun,
-    onTertiary = BrandInk,
+    tertiary = BrandPlum,
+    onTertiary = BrandOnAction,
     background = BrandBase,
     onBackground = BrandInk,
     surface = BrandCard,
     onSurface = BrandInk,
     surfaceVariant = BrandSoftSurface,
-    onSurfaceVariant = BrandInk.copy(alpha = 0.72f),
+    onSurfaceVariant = BrandMuted,
     outline = BrandOutline,
-    outlineVariant = BrandSoftSurface,
+    outlineVariant = BrandOutlineSoft,
 )
 
 private val DarkColorScheme = darkColorScheme(
