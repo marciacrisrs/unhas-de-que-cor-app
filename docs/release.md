@@ -50,6 +50,7 @@ Variable opcional:
 
 | Variable | Default | Uso |
 |----------|---------|-----|
+| `PLAY_TRACK` | `internal` | Faixa usada em push de tag. No dispatch manual, o input `play_track` manda: `internal` (teste interno) ou `alpha` (teste fechado) |
 | `PLAY_RELEASE_STATUS` | `completed` | `completed` publica direto na faixa internal; use `draft` só se o app ainda estiver em rascunho no Play Console (primeiro upload / listing incompleto) |
 
 ### Service account na Play Console
@@ -122,7 +123,8 @@ gradlew :app:bundleRelease --no-configuration-cache
 4. Preencher listing, privacidade, classificação de conteúdo e demais formulários obrigatórios (app fora do status *Draft*)
 5. **Release AAB** no GitHub Actions publica direto na faixa **Teste interno** (`PLAY_SERVICE_ACCOUNT_JSON` + keystore)
 6. Smoke no device (abaixo) na faixa interna
-7. Promover para fechado/produção quando estável
+7. Teste fechado: crie a faixa e a lista de testadores no Console e rode **Release AAB** com `play_track = alpha`. A primeira versão no teste fechado passa pela revisão da Google antes de chegar aos testadores
+8. Produção quando estável (contas pessoais novas exigem antes 12 testadores no teste fechado por 14 dias)
 
 > **Primeiro upload:** se o app ainda estiver *Draft* no Console, defina a variable `PLAY_RELEASE_STATUS=draft`, rode o workflow e finalize o release manualmente no Console uma vez. Depois volte para `completed` (default).
 
