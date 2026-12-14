@@ -272,7 +272,7 @@ private fun HeroActionCard(
     val background = if (emphasized) {
         Brush.verticalGradient(
             listOf(
-                MaterialTheme.colorScheme.secondary,
+                MaterialTheme.colorScheme.primary,
                 MaterialTheme.colorScheme.primary,
             ),
         )
@@ -321,8 +321,8 @@ private fun HeroActionCard(
         }
         Column {
             Text(
-                text = title.uppercase(),
-                style = MaterialTheme.typography.labelLarge,
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
                 color = contentColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
