@@ -43,11 +43,17 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
+          disable-animations: true
           script: |
+            adb shell settings put global hide_error_dialogs 1
+            sleep 45
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             adb shell cmd uimode night no
             ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=br.com.unhasdequecor.ui.visual.ScreenTourTest -Pandroid.testInstrumentationRunnerArguments.tourPrefix=claro --no-daemon --max-workers=2 --write-locks || true
             find app/build/outputs/connected_android_test_additional_output -name '*.png' -exec cp {} tour-out/ \;
             adb shell cmd uimode night yes
+            sleep 5
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=br.com.unhasdequecor.ui.visual.ScreenTourTest -Pandroid.testInstrumentationRunnerArguments.tourPrefix=escuro --no-daemon --max-workers=2 --write-locks || true
             find app/build/outputs/connected_android_test_additional_output -name '*.png' -exec cp {} tour-out/ \;
             adb logcat -d -s ScreenTour > tour-out/logcat.txt || true

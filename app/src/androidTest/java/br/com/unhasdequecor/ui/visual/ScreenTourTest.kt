@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -43,28 +44,37 @@ class ScreenTourTest {
         settle(LONG_WAIT)
         shot("01_home")
         step("02_home_rolada") { scrollDown() }
-        step("03_contexto") { scrollUp(); desc("Escolher minha cor").performClick() }
-        step("04_contexto_selecionado") { text("Dia a dia").performClick(); text("Romântica").performClick() }
-        step("05_resultado") { text("Continuar").performClick(); settle(LONG_WAIT) }
+        step("03_contexto") { tap(desc("Escolher minha cor")) }
+        step("04_contexto_selecionado") { tap(desc("Dia a dia")); tap(desc("Romântica")) }
+        step("05_resultado") { tap(text("Continuar")); settle(LONG_WAIT) }
         step("06_resultado_rolado") { scrollDown() }
-        step("07_resultado_rolado_fim") { scrollDown() }
-        step("08_ao_vivo") { scrollUp(); scrollUp(); text("Ao vivo").performClick(); settle(LONG_WAIT) }
+        step("07_resultado_rolado_fim") { scrollDown(); scrollDown() }
+        step("08_ao_vivo") { tap(text("Ao vivo")); settle(LONG_WAIT) }
         step("09_escolha_por_mim") {
-            back(); back(); back()
-            text("Escolha por mim").performClick()
+            tap(desc("Voltar"))
+            tap(desc("Voltar"))
+            tap(desc("Voltar"))
+            tap(desc("Ir para início"))
+            tap(text("Escolha por mim"))
             settle(LONG_WAIT)
         }
-        step("10_historico") { back(); desc("Ir para histórico").performClick() }
-        step("11_favoritos") { desc("Ir para favoritos").performClick() }
-        step("12_perfil") { desc("Ir para perfil").performClick() }
-        step("13_estilo") { desc("Definir meu estilo").performClick() }
-        step("14_minha_mao") { back(); desc("Cadastrar minha mão").performClick(); settle(LONG_WAIT) }
-        step("15_sobre") { back(); desc("Abrir sobre o app").performClick() }
+        step("10_historico") { tap(desc("Voltar")); tap(desc("Ir para histórico")) }
+        step("11_favoritos") { tap(desc("Ir para favoritos")) }
+        step("12_perfil") { tap(desc("Ir para perfil")) }
+        step("13_estilo") { tap(desc("Definir meu estilo")) }
+        step("14_minha_mao") { tap(desc("Voltar")); tap(desc("Cadastrar minha mão")); settle(LONG_WAIT) }
+        step("15_sobre") { tap(desc("Voltar")); tap(desc("Abrir sobre o app")) }
         step("16_sobre_rolada") { scrollDown() }
     }
 
+    private fun tap(node: SemanticsNodeInteraction) {
+        runCatching { node.performScrollTo() }
+        node.performClick()
+        settle()
+    }
+
     private fun text(value: String): SemanticsNodeInteraction =
-        rule.onAllNodesWithText(value, substring = true, useUnmergedTree = true).onFirst()
+        rule.onAllNodesWithText(value, substring = true, ignoreCase = true, useUnmergedTree = true).onFirst()
 
     private fun desc(value: String): SemanticsNodeInteraction =
         rule.onAllNodesWithContentDescription(value, substring = true).onFirst()
@@ -72,11 +82,6 @@ class ScreenTourTest {
     private fun scrollDown() = rule.onRoot().performTouchInput { swipeUp() }
 
     private fun scrollUp() = rule.onRoot().performTouchInput { swipeDown() }
-
-    private fun back() {
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        settle()
-    }
 
     private fun step(name: String, action: () -> Unit) {
         runCatching {
