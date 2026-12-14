@@ -51,6 +51,16 @@ sealed class DetectionFailureReason {
         override val logCode = "cluttered_scene"
     }
 
+    /**
+     * O detector de mão (MediaPipe) não iniciou ou falhou neste aparelho.
+     * Não é culpa da foto: evita mandar a pessoa trocar de foto à toa.
+     */
+    data object DetectorUnavailable : DetectionFailureReason() {
+        override val userMessage =
+            "Não consegui iniciar a detecção de mão neste aparelho. O problema é do app, não da sua foto."
+        override val logCode = "detector_unavailable"
+    }
+
     /** Sem diagnóstico específico. */
     data object Generic : DetectionFailureReason() {
         override val userMessage =
@@ -70,6 +80,7 @@ sealed class DetectionFailureReason {
                 BadAngle,
                 NoNailVisible,
                 ClutteredScene,
+                DetectorUnavailable,
                 Generic,
             )
         }

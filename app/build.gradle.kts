@@ -49,6 +49,10 @@ android {
         }
     }
 
+    // `-PandroidTestBuildType=release` roda os testes instrumentados contra o
+    // build com R8 (o CI usa isso no teste de fumaça do detector de mão).
+    testBuildType = (project.findProperty("androidTestBuildType") as String?) ?: "debug"
+
     buildTypes {
         debug {
             enableUnitTestCoverage = true

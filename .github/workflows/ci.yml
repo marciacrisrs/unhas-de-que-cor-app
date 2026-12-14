@@ -143,7 +143,9 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_2
-          script: ./gradlew connectedDebugAndroidTest --stacktrace --no-daemon --max-workers=2 --write-locks
+          script: |
+            ./gradlew connectedDebugAndroidTest --stacktrace --no-daemon --max-workers=2 --write-locks
+            ./gradlew connectedReleaseAndroidTest -PandroidTestBuildType=release -Pandroid.testInstrumentationRunnerArguments.class=br.com.unhasdequecor.data.vision.HandDetectorSmokeTest --stacktrace --no-daemon --max-workers=2 --write-locks
 
       - name: Upload instrumented test reports
         if: always()
