@@ -8,6 +8,13 @@ data class OrientedHandLandmarks(
 )
 
 interface HandLandmarkProcessor {
+    /**
+     * Falha do próprio detector (modelo ausente, init ou inferência lançou).
+     * `null` quando o detector está funcionando — “sem mão” não conta como falha.
+     */
+    val detectorFailure: Throwable?
+        get() = null
+
     fun detectLandmarks(bitmap: Bitmap): HandLandmarks?
 
     fun detectLandmarksWithOrientationFallback(bitmap: Bitmap): OrientedHandLandmarks? {
