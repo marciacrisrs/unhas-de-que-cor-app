@@ -22,10 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -110,7 +110,7 @@ fun ResultScreen(
 internal fun ResultTopBar(onBack: () -> Unit) {
     TopAppBar(
         title = {
-            Text("Sua cor ideal", style = MaterialTheme.typography.titleLarge)
+            Text("Sua cor ideal", style = MaterialTheme.typography.headlineSmall)
         },
         navigationIcon = {
             IconButton(onClick = onBack) {
@@ -231,7 +231,7 @@ internal fun ResultSuccessContent(
                     onClick = onRecommendAgain,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Icon(Icons.Filled.Bookmark, contentDescription = null)
+                    Icon(Icons.Outlined.BookmarkBorder, contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Quero outra sugestão")
                 }
@@ -301,7 +301,7 @@ private fun ResultTryOnHero(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Videocam,
+                    imageVector = Icons.Outlined.Videocam,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -327,7 +327,7 @@ private fun ResultTryOnHero(
                 imageVector = if (state.isFavorite) {
                     Icons.Filled.Favorite
                 } else {
-                    Icons.Filled.FavoriteBorder
+                    Icons.Outlined.FavoriteBorder
                 },
                 contentDescription = if (state.isFavorite) {
                     "Remover dos favoritos"

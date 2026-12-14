@@ -12,14 +12,18 @@ Resultado: try-on sempre em foto real (amostra padrão se a usuária ainda não 
 
 ## Paleta
 
-### Claro
+### Claro (board TEMA CLARO)
 | Token | Hex | Uso |
 |-------|-----|-----|
 | Base | `#FCF1EE` | Fundo |
-| Superfície | `#ECB2C8` | Cards / chips |
-| Diversão | `#F590B6` | FAB, tabs ativas, acentos |
-| Ação | `#A4082B` | CTAs importantes |
-| Identidade | `#400113` | Texto / marca |
+| Primária | `#E45C8B` | Acentos, chips e abas ativas, contornos |
+| Ação | `#C93B74` | Botões cheios e FAB (tom mais fundo da primária: texto branco 4,8:1) |
+| Secundária | `#9B4D8C` | Detalhes, cor terciária |
+| Destaque | `#3A1F2B` | Texto / marca |
+| Neutra | `#F6D8CE` | Superfícies suaves |
+| Rosa claro | `#FADCE7` | Fundo de item selecionado |
+
+Botões em pílula, texto sem caixa alta, ícones de linha (cheio só para estado ativo, como favorito marcado).
 
 ### Escuro (board TEMA ESCURO)
 | Token | Hex |
