@@ -34,6 +34,7 @@ class NailTryOnPipelineStillIsolationTest {
             every { isRecycled } returns false
         }
         every { landmarkProcessor.detectLandmarksWithOrientationFallback(image) } returns null
+        every { landmarkProcessor.detectorFailure } returns null
 
         val valid = nail(confidence = 0.9f, x = 100f)
         // Below the paintable floor, so Live must recover using temporal state.
