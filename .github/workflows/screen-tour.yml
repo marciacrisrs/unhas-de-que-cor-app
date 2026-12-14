@@ -2,7 +2,7 @@ name: Screen tour (temporário)
 
 on:
   push:
-    branches: [design/screen-tour]
+    branches: [design/screen-tour-etapa1]
   workflow_dispatch:
 
 permissions:
@@ -58,13 +58,13 @@ jobs:
             find app/build/outputs/connected_android_test_additional_output -name '*.png' -exec cp {} tour-out/ \;
             adb logcat -d -s ScreenTour > tour-out/logcat.txt || true
 
-      - name: Publish to branch design/screen-tour-output
+      - name: Publish to branch design/screen-tour-output-etapa1
         run: |
           ls -la tour-out
           cd tour-out
-          git init -q -b design/screen-tour-output
+          git init -q -b design/screen-tour-output-etapa1
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "Screen tour ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" design/screen-tour-output
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" design/screen-tour-output-etapa1
