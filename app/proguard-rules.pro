@@ -31,8 +31,3 @@
 -dontwarn com.google.mediapipe.**
 -keep class com.google.common.flogger.** { *; }
 -dontwarn com.google.common.flogger.**
-
-# Usado pelo teste instrumentado de fumaça que roda contra o release.
--keep class br.com.unhasdequecor.data.vision.MediaPipeHandNailDetector { public *; }
-# O runner de testes instrumentados usa androidx.tracing, que o R8 tira do app.
--keep class androidx.tracing.** { *; }

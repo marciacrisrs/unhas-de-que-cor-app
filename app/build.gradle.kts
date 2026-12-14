@@ -49,8 +49,8 @@ android {
         }
     }
 
-    // `-PandroidTestBuildType=release` roda os testes instrumentados contra o
-    // build com R8 (o CI usa isso no teste de fumaça do detector de mão).
+    // `-PandroidTestBuildType=releaseSmoke` roda os testes instrumentados contra
+    // o build com R8 (o CI usa isso no teste de fumaça do detector de mão).
     testBuildType = (project.findProperty("androidTestBuildType") as String?) ?: "debug"
 
     buildTypes {
@@ -73,6 +73,14 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+        }
+        // Só para o CI: mesmo R8 do release, mais as regras que o runner de testes
+        // precisa. Roda o teste de fumaça do detector de mão; nunca é publicado.
+        create("releaseSmoke") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            proguardFile("proguard-smoke.pro")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
