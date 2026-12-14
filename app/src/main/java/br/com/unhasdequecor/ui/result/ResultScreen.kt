@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -155,6 +156,7 @@ internal fun ResultSuccessContent(
                 nailTryOnPipeline = nailTryOnPipeline,
                 onToggleFavorite = onToggleFavorite,
                 onOpenHandReference = onOpenHandReference,
+                onOpenLiveTryOn = onOpenLiveTryOn,
             )
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 Spacer(modifier = Modifier.height(16.dp))
@@ -252,6 +254,7 @@ private fun ResultTryOnHero(
     nailTryOnPipeline: NailTryOnPipeline?,
     onToggleFavorite: () -> Unit,
     onOpenHandReference: () -> Unit,
+    onOpenLiveTryOn: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxWidth()) {
         val handPath = state.handLocalPath
@@ -278,6 +281,35 @@ private fun ResultTryOnHero(
             ) {
                 CircularProgressIndicator(
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        // Ao vivo fica no herói: o botão lá embaixo some abaixo da dobra.
+        Surface(
+            onClick = onOpenLiveTryOn,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(12.dp)
+                .semantics {
+                    contentDescription = "Experimentar a cor ${color.name} ao vivo na câmera"
+                },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Videocam,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Ao vivo",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

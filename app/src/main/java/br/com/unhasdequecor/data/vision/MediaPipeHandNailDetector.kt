@@ -2,6 +2,7 @@ package br.com.unhasdequecor.data.vision
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import br.com.unhasdequecor.data.vision.nail.DetectionConfidenceFloor
 import br.com.unhasdequecor.data.vision.nail.ImageCoordinates
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -28,6 +29,12 @@ class MediaPipeHandNailDetector @Inject constructor(
 
     @Volatile
     private var landmarker: HandLandmarker? = null
+
+    @Volatile
+    private var lastFailure: Throwable? = null
+
+    override val detectorFailure: Throwable?
+        get() = lastFailure
 
     override fun detectLandmarks(bitmap: Bitmap): HandLandmarks? =
         detectLandmarksOnBitmap(bitmap, remap = { it })
@@ -95,6 +102,7 @@ class MediaPipeHandNailDetector @Inject constructor(
         synchronized(this) {
             return runCatching {
                 val marker = landmarkerUnlocked() ?: return null
+                lastFailure = null
                 val working = prepareForInference(bitmap)
                 val mpImage = BitmapImageBuilder(working).build()
                 val result = marker.detect(mpImage)
@@ -140,7 +148,7 @@ class MediaPipeHandNailDetector @Inject constructor(
                     handedness = handedness,
                     presenceScore = presenceScore,
                 )
-            }.getOrNull()
+            }.onFailure { recordFailure("detect", it) }.getOrNull()
         }
     }
 
@@ -172,6 +180,7 @@ class MediaPipeHandNailDetector @Inject constructor(
 
     private fun createLandmarker(): HandLandmarker? {
         if (!modelAvailable()) {
+            recordFailure("model", IllegalStateException("asset $MODEL_ASSET ausente"))
             return null
         }
         return runCatching {
@@ -188,7 +197,12 @@ class MediaPipeHandNailDetector @Inject constructor(
                 .setMinTrackingConfidence(MIN_CONFIDENCE)
                 .build()
             HandLandmarker.createFromOptions(context, options).also { landmarker = it }
-        }.getOrNull()
+        }.onFailure { recordFailure("init", it) }.getOrNull()
+    }
+
+    private fun recordFailure(stage: String, error: Throwable) {
+        lastFailure = error
+        Log.e(TAG, "MediaPipe falhou ($stage)", error)
     }
 
     private fun modelAvailable(): Boolean = runCatching {
@@ -214,6 +228,7 @@ class MediaPipeHandNailDetector @Inject constructor(
 
     companion object {
         const val MODEL_ASSET = "hand_landmarker.task"
+        private const val TAG = "HandDetector"
         /** Mais permissivo: fotos com contraluz / mão retinta falhavam em 0.20. */
         private const val MIN_CONFIDENCE = DetectionConfidenceFloor.MEDIAPIPE_MIN
         /**

@@ -34,11 +34,22 @@ class NailTryOnPipelineTest {
     fun `process returns null when landmarks are missing`() {
         val image = mockk<Bitmap>(relaxed = true)
         every { landmarkProcessor.detectLandmarksWithOrientationFallback(image) } returns null
+        every { landmarkProcessor.detectorFailure } returns null
 
         val result = pipeline.process(image, Color.Red)
 
         assertThat(result).isNull()
         verify(exactly = 0) { colorApplier.apply(any(), any(), any()) }
+    }
+
+    @Test
+    fun `detector failure is reported apart from a photo without a hand`() {
+        val image = mockk<Bitmap>(relaxed = true)
+        every { landmarkProcessor.detectLandmarksWithOrientationFallback(image) } returns null
+        every { landmarkProcessor.detectorFailure } returns IllegalStateException("init")
+
+        assertThat(pipeline.detect(image)).isNull()
+        assertThat(pipeline.detectorUnavailable()).isTrue()
     }
 
     @Test

@@ -41,6 +41,9 @@ class NailTryOnPipeline @Inject constructor(
 
     fun resetTracking() = tracker.reset()
 
+    /** `true` quando o detector de mão falhou (não é “foto sem mão”). */
+    fun detectorUnavailable(): Boolean = landmarkProcessor.detectorFailure != null
+
     fun metricsSnapshot(): TryOnPipelineMetricsSnapshot = pipelineMetrics.snapshot()
 
     fun process(image: Bitmap, polishColor: Color, stabilize: Boolean = false): NailTryOnResult? {
@@ -70,7 +73,11 @@ class NailTryOnPipeline @Inject constructor(
                 frameStartNs = frameStartNs,
                 mediaPipeMs = mediaPipeMs,
                 stabilized = stabilize,
-                failureReason = DetectionFailureReason.Generic,
+                failureReason = if (detectorUnavailable()) {
+                    DetectionFailureReason.DetectorUnavailable
+                } else {
+                    DetectionFailureReason.Generic
+                },
             ))
             return null
         }

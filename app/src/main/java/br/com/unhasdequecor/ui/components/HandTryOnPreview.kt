@@ -331,7 +331,11 @@ private fun loadTryOnBaseAssets(
         }
         val noLandmarkReason =
             if (!hasCalibratedMask && snapshot == null) {
-                diagnoseNoLandmarks(decoded)
+                if (pipeline.detectorUnavailable()) {
+                    DetectionFailureReason.DetectorUnavailable
+                } else {
+                    diagnoseNoLandmarks(decoded)
+                }
             } else {
                 null
             }
