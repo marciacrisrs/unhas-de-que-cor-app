@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import br.com.unhasdequecor.R
 import br.com.unhasdequecor.ui.theme.BrandAction
 import br.com.unhasdequecor.ui.theme.BrandFun
+import br.com.unhasdequecor.ui.theme.BrandInk
 
 /**
  * Mark da marca (frasco) no canto direito das telas.
@@ -86,7 +87,7 @@ private fun TintablePolishMark(
     polishColor: Color,
     decorative: Boolean,
 ) {
-    val outline = Color(0xFF400113)
+    val outline = BrandInk
     val markModifier = if (decorative) {
         modifier.size(markSize).clearAndSetSemantics { }
     } else {
