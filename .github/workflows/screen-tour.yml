@@ -1,0 +1,64 @@
+name: Screen tour (temporário)
+
+on:
+  push:
+    branches: [design/screen-tour]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+        with:
+          cache-read-only: true
+
+      - uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
+
+      - name: Prepare
+        run: |
+          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
+          chmod +x gradlew
+          mkdir -p tour-out
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run tour (claro e escuro)
+        uses: reactivecircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a # v2.37.0
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb shell cmd uimode night no
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=br.com.unhasdequecor.ui.visual.ScreenTourTest -Pandroid.testInstrumentationRunnerArguments.tourPrefix=claro --no-daemon --max-workers=2 --write-locks || true
+            find app/build/outputs/connected_android_test_additional_output -name '*.png' -exec cp {} tour-out/ \;
+            adb shell cmd uimode night yes
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=br.com.unhasdequecor.ui.visual.ScreenTourTest -Pandroid.testInstrumentationRunnerArguments.tourPrefix=escuro --no-daemon --max-workers=2 --write-locks || true
+            find app/build/outputs/connected_android_test_additional_output -name '*.png' -exec cp {} tour-out/ \;
+            adb logcat -d -s ScreenTour > tour-out/logcat.txt || true
+
+      - name: Publish to branch design/screen-tour-output
+        run: |
+          ls -la tour-out
+          cd tour-out
+          git init -q -b design/screen-tour-output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screen tour ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" design/screen-tour-output
