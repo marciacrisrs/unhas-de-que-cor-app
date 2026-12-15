@@ -135,16 +135,16 @@ class LiveTryOnViewModel @Inject constructor(
             releaseUnused(frame, snapshot, null)
             return
         }
-        val result = pipeline.recolor(snapshot, _uiState.value.polishColor)
-        val painted = decision(snapshot)
-        val overlay = result.bitmap.takeIf { painted.showOverlay }
+        // Só a camada de tinta vai para a tela; a prévia da câmera continua por baixo.
+        val result = pipeline.recolorLayer(snapshot, _uiState.value.polishColor)
+        val overlay = result?.bitmap
         publish(
             overlay = overlay,
-            claim = painted.claim,
-            reason = painted.reason,
-            nails = result.nails,
-            diagnostics = result.diagnostics,
-            landmarks = result.landmarks,
+            claim = preview.claim,
+            reason = preview.reason,
+            nails = result?.nails ?: snapshot.nails,
+            diagnostics = result?.diagnostics ?: snapshot.diagnostics,
+            landmarks = result?.landmarks ?: snapshot.landmarks,
         )
         releaseUnused(frame, snapshot, overlay)
     }

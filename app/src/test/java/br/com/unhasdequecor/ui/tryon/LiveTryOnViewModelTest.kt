@@ -64,7 +64,7 @@ class LiveTryOnViewModelTest {
         assertThat(viewModel.uiState.value.overlay).isNull()
         assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
         verify { frame.recycle() }
-        verify(exactly = 0) { pipeline.recolor(any(), any()) }
+        verify(exactly = 0) { pipeline.recolorLayer(any(), any()) }
     }
 
     @Test
@@ -86,7 +86,7 @@ class LiveTryOnViewModelTest {
         assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
         assertThat(viewModel.uiState.value.overlay).isNull()
         verify { working.recycle() }
-        verify(exactly = 0) { pipeline.recolor(any(), any()) }
+        verify(exactly = 0) { pipeline.recolorLayer(any(), any()) }
     }
 
     @Test
@@ -95,7 +95,7 @@ class LiveTryOnViewModelTest {
         val painted = bitmap()
         val snapshot = strongSnapshot(frame)
         every { pipeline.detect(frame, stabilize = true) } returns snapshot
-        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
             bitmap = painted,
             nails = snapshot.nails,
             landmarks = snapshot.landmarks,
@@ -119,7 +119,7 @@ class LiveTryOnViewModelTest {
             reliability = TryOnReliability.STRONG,
         )
         every { pipeline.detect(frame, stabilize = true) } returns snapshot
-        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
             bitmap = painted,
             nails = snapshot.nails,
             landmarks = snapshot.landmarks,
@@ -143,7 +143,7 @@ class LiveTryOnViewModelTest {
             viewModel.consumeFrame(second)
             snapshot
         }
-        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
             bitmap = first,
             nails = snapshot.nails,
             landmarks = null,

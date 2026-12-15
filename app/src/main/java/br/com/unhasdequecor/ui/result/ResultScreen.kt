@@ -415,10 +415,12 @@ private fun PhotoIconButton(
     description: String,
     modifier: Modifier = Modifier,
 ) {
+    // 40dp e 6dp de margem: ocupa menos da foto e ainda é fácil de tocar.
     IconButton(
         onClick = onClick,
         modifier = modifier
-            .padding(8.dp)
+            .padding(6.dp)
+            .size(40.dp)
             .background(
                 MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                 CircleShape,
@@ -428,6 +430,7 @@ private fun PhotoIconButton(
             imageVector = icon,
             contentDescription = description,
             tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
