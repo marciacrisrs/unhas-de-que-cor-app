@@ -157,11 +157,12 @@ object NailPlateCalibration {
     }
 
     /**
-     * Placa usada para localizar a unha na segmentação. Parte da placa anatômica (o polegar
-     * mantém o eixo MCP→TIP) e, em dedos que não estão de frente para a câmera, a ponta avança
+     * Placa usada para localizar a unha na segmentação. Parte da placa anatômica (o polegar usa
+     * o eixo IP→TIP, como um dedo comum) e, em dedos que não estão de frente para a câmera, a ponta avança
      * [SEARCH_TIP_SHIFT] do eixo além do TIP e a placa fica [SEARCH_LENGTH_SCALE] vezes mais
-     * longa. Dedos de frente não mudam. O eixo IP→TIP no polegar foi testado e pintou pele em
-     * fotos de unhas curtas (ver docs/nail-segmentation-benchmark.md).
+     * longa. Dedos de frente não mudam. Com o refinador de contorno antigo o eixo IP→TIP pintava
+     * pele no polegar; com a máscara do modelo ele encontra mais polegares
+     * (ver docs/nail-segmentation-benchmark.md).
      * Quem decide se o dedo é usável continua sendo [plateFromPixels].
      */
     fun segmentationPlate(
@@ -171,7 +172,13 @@ object NailPlateCalibration {
         pip: ImageCoordinates.PixelPoint,
         mcp: ImageCoordinates.PixelPoint,
     ): PlateGeometry {
-        val base = plateFromPixels(finger, tip.x, tip.y, dip.x, dip.y, pip.x, pip.y, mcp.x, mcp.y)
+        val base = if (finger == Finger.THUMB) {
+            // Polegar: busca como um dedo comum, no eixo IP→TIP prolongado (a ponta do eixo
+            // MCP→TIP ficava longe da unha em polegares de lado e o modelo não achava nada).
+            plateFromPixels(Finger.RING, tip.x, tip.y, dip.x, dip.y, mcp.x, mcp.y, mcp.x, mcp.y)
+        } else {
+            plateFromPixels(finger, tip.x, tip.y, dip.x, dip.y, pip.x, pip.y, mcp.x, mcp.y)
+        }
         if (base.facing) return base
         val dirX = tip.x - base.axisStartX
         val dirY = tip.y - base.axisStartY

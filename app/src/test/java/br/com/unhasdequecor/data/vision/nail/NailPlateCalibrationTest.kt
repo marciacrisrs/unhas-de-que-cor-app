@@ -469,18 +469,20 @@ class NailPlateCalibrationTest {
     }
 
     @Test
-    fun segmentationPlate_thumb_keepsMcpAxisAndReachesPastTip() {
+    fun segmentationPlate_thumb_searchesAlongIpAxisLikeAFinger() {
         val tip = ImageCoordinates.PixelPoint(80f, 100f)
         val ip = ImageCoordinates.PixelPoint(120f, 140f)
-        val mcp = ImageCoordinates.PixelPoint(180f, 220f)
+        val mcp = ImageCoordinates.PixelPoint(140f, 160f)
         val search = NailPlateCalibration.segmentationPlate(Finger.THUMB, tip, ip, ip, mcp)
         val anatomical = NailPlateCalibration.plateFromPixels(
             Finger.THUMB, tip.x, tip.y, ip.x, ip.y, ip.x, ip.y, mcp.x, mcp.y,
         )
-        assertThat(search.thumbMode).isTrue()
-        assertThat(search.axisStartX).isEqualTo(anatomical.axisStartX)
-        assertThat(search.axisStartY).isEqualTo(anatomical.axisStartY)
-        assertThat(search.lengthPx).isWithin(0.01f).of(anatomical.lengthPx * NailPlateCalibration.SEARCH_LENGTH_SCALE)
+        assertThat(search.thumbMode).isFalse()
+        // O eixo de busca começa perto do IP, não no MCP.
+        val startToIp = hypot((search.axisStartX - ip.x).toDouble(), (search.axisStartY - ip.y).toDouble())
+        val startToMcp = hypot((search.axisStartX - mcp.x).toDouble(), (search.axisStartY - mcp.y).toDouble())
+        assertThat(startToIp).isLessThan(startToMcp)
+        assertThat(search.axisStartX).isNotEqualTo(anatomical.axisStartX)
         assertThat(search.overshootPx).isGreaterThan(0f)
     }
 }

@@ -84,6 +84,37 @@ class NailGeometryValidatorTest {
         assertEquals(NailGeometryValidator.Reason.MASK_ROI_MISMATCH, result.reason)
     }
 
+    @Test
+    fun `mask window with context around the roi is accepted`() {
+        // O segmentador TFLite devolve a máscara no recorte com contexto (ROI × 1,75).
+        val result = NailGeometryValidator.validate(
+            nail(maskX = 92, maskY = 85, maskWidth = 35, maskHeight = 70),
+        )
+
+        assertTrue(result.valid)
+        assertEquals(NailGeometryValidator.Reason.VALID, result.reason)
+    }
+
+    @Test
+    fun `mask window that misses part of the roi is rejected`() {
+        val result = NailGeometryValidator.validate(
+            nail(maskX = 92, maskY = 85, maskWidth = 20, maskHeight = 70),
+        )
+
+        assertFalse(result.valid)
+        assertEquals(NailGeometryValidator.Reason.MASK_ROI_MISMATCH, result.reason)
+    }
+
+    @Test
+    fun `mask window far larger than the roi is rejected`() {
+        val result = NailGeometryValidator.validate(
+            nail(maskX = 60, maskY = 60, maskWidth = 100, maskHeight = 120),
+        )
+
+        assertFalse(result.valid)
+        assertEquals(NailGeometryValidator.Reason.MASK_ROI_MISMATCH, result.reason)
+    }
+
     private fun nail(
         length: Float = 40f,
         width: Float = 20f,
