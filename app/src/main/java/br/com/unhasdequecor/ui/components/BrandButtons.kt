@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 
@@ -26,6 +27,7 @@ fun PrimaryCtaButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: ImageVector? = Icons.Outlined.AutoAwesome,
 ) {
     Button(
         onClick = onClick,
@@ -39,9 +41,11 @@ fun PrimaryCtaButton(
             contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
     ) {
-        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-        Box(modifier = Modifier.width(8.dp))
-        Text(text = text, style = MaterialTheme.typography.titleSmall)
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Box(modifier = Modifier.width(8.dp))
+        }
+        Text(text = text, style = MaterialTheme.typography.titleSmall, maxLines = 1)
     }
 }
 
@@ -50,6 +54,7 @@ fun SecondaryCtaButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     OutlinedButton(
         onClick = onClick,
@@ -62,6 +67,10 @@ fun SecondaryCtaButton(
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
     ) {
-        Text(text = text, style = MaterialTheme.typography.titleSmall)
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Box(modifier = Modifier.width(8.dp))
+        }
+        Text(text = text, style = MaterialTheme.typography.titleSmall, maxLines = 1)
     }
 }
