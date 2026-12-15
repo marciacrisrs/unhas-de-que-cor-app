@@ -64,7 +64,7 @@ class LiveTryOnViewModelTest {
         assertThat(viewModel.uiState.value.overlay).isNull()
         assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
         verify { frame.recycle() }
-        verify(exactly = 0) { pipeline.recolorLayer(any(), any()) }
+        verify(exactly = 0) { pipeline.recolor(any(), any()) }
     }
 
     @Test
@@ -86,7 +86,7 @@ class LiveTryOnViewModelTest {
         assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
         assertThat(viewModel.uiState.value.overlay).isNull()
         verify { working.recycle() }
-        verify(exactly = 0) { pipeline.recolorLayer(any(), any()) }
+        verify(exactly = 0) { pipeline.recolor(any(), any()) }
     }
 
     @Test
@@ -95,7 +95,7 @@ class LiveTryOnViewModelTest {
         val painted = bitmap()
         val snapshot = strongSnapshot(frame)
         every { pipeline.detect(frame, stabilize = true) } returns snapshot
-        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
             bitmap = painted,
             nails = snapshot.nails,
             landmarks = snapshot.landmarks,
@@ -119,7 +119,7 @@ class LiveTryOnViewModelTest {
             reliability = TryOnReliability.STRONG,
         )
         every { pipeline.detect(frame, stabilize = true) } returns snapshot
-        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
             bitmap = painted,
             nails = snapshot.nails,
             landmarks = snapshot.landmarks,
@@ -143,7 +143,7 @@ class LiveTryOnViewModelTest {
             viewModel.consumeFrame(second)
             snapshot
         }
-        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
             bitmap = first,
             nails = snapshot.nails,
             landmarks = null,
@@ -155,6 +155,59 @@ class LiveTryOnViewModelTest {
         verify(exactly = 1) { pipeline.detect(first, stabilize = true) }
         verify(exactly = 0) { pipeline.detect(second, stabilize = true) }
         verify { second.recycle() }
+    }
+
+    @Test
+    fun `short miss after painting hides paint but keeps the claim`() {
+        val first = bitmap()
+        val painted = bitmap()
+        val snapshot = strongSnapshot(first)
+        every { pipeline.detect(first, stabilize = true) } returns snapshot
+        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+            bitmap = painted,
+            nails = snapshot.nails,
+            landmarks = snapshot.landmarks,
+            debugEnabled = false,
+        )
+        val viewModel = viewModel("festa_vermelha")
+        viewModel.consumeFrame(first)
+
+        val blurred = bitmap()
+        every { pipeline.detect(blurred, stabilize = true) } returns null
+        viewModel.consumeFrame(blurred)
+
+        assertThat(viewModel.uiState.value.overlay).isNull()
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.FULL_USER)
+        verify { blurred.recycle() }
+    }
+
+    @Test
+    fun `three misses in a row say the hand was not detected`() {
+        val first = bitmap()
+        val snapshot = strongSnapshot(first)
+        every { pipeline.detect(first, stabilize = true) } returns snapshot
+        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+            bitmap = bitmap(),
+            nails = snapshot.nails,
+            landmarks = snapshot.landmarks,
+            debugEnabled = false,
+        )
+        val viewModel = viewModel("festa_vermelha")
+        viewModel.consumeFrame(first)
+
+        repeat(2) {
+            val miss = bitmap()
+            every { pipeline.detect(miss, stabilize = true) } returns null
+            viewModel.consumeFrame(miss)
+        }
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.FULL_USER)
+
+        val third = bitmap()
+        every { pipeline.detect(third, stabilize = true) } returns null
+        viewModel.consumeFrame(third)
+
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
+        assertThat(viewModel.uiState.value.overlay).isNull()
     }
 
     @Test
