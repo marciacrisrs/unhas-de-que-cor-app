@@ -287,6 +287,8 @@ val appCoverageIncludes = listOf(
     "**/br/com/unhasdequecor/data/vision/nail/HandPresenceScoring*",
     "**/br/com/unhasdequecor/data/vision/nail/HandLandmarks*",
     "**/br/com/unhasdequecor/data/repository/HistoryRepositoryImpl*",
+    "**/br/com/unhasdequecor/data/repository/UsageStatsRepositoryImpl*",
+    "**/br/com/unhasdequecor/ui/about/AboutViewModel*",
     "**/br/com/unhasdequecor/ui/history/HistoryViewModel*",
     "**/br/com/unhasdequecor/ui/result/ResultViewModel*",
     "**/br/com/unhasdequecor/ui/hand/HandReferenceViewModel*",

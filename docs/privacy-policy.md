@@ -1,6 +1,6 @@
 # Política de Privacidade — Unhas de Que Cor?
 
-**Última atualização:** 2026-08-10  
+**Última atualização:** 2026-12-15  
 **Aplicativo:** Unhas de Que Cor? (`br.com.unhasdequecor`)
 
 Esta política descreve como o app trata dados. É um rascunho pronto para publicar em uma URL pública (GitHub Pages, site próprio ou doc do Play Console).
@@ -17,6 +17,7 @@ O app funciona **offline**. Não enviamos suas fotos, preferências ou históric
 | Histórico de recomendações | Room | Reabrir sugestões anteriores |
 | Favoritos | Room | Guardar cores que você curtiu |
 | Foto da mão (opcional) | armazenamento interno do app | Prévia try-on na recomendação |
+| Resumo de uso (dia do primeiro uso, dias em que abriu o app, nº de sugestões vistas, de favoritos e de try-on ao vivo) | DataStore | Mostrar seu resumo em Sobre. Não sai do aparelho; só é enviado se **você** tocar em "Enviar resumo" e escolher para onde |
 
 A foto da mão **não entra no backup** automático do Android (ver regras de backup do app). Histórico, favoritos e preferências podem ser incluídos no backup do sistema.
 
@@ -27,7 +28,7 @@ A foto da mão **não entra no backup** automático do Android (ver regras de ba
 
 ## Serviços de terceiros
 
-Não usamos analytics, crash reporting remoto nem login com conta neste MVP.
+Não usamos analytics, crash reporting remoto nem login com conta neste MVP. O resumo de uso é contado só no aparelho, sem identificador, sem foto e sem conexão.
 
 ## Compartilhamento
 

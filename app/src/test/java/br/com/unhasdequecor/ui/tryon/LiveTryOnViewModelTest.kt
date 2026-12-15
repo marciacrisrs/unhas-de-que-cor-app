@@ -15,7 +15,9 @@ import br.com.unhasdequecor.data.vision.nail.NailTryOnPipeline
 import br.com.unhasdequecor.data.vision.nail.NailTryOnResult
 import br.com.unhasdequecor.data.vision.nail.TryOnPreviewClaim
 import br.com.unhasdequecor.data.vision.nail.TryOnReliability
+import br.com.unhasdequecor.domain.usage.UsageEvent
 import br.com.unhasdequecor.testing.FakeColorCatalogRepository
+import br.com.unhasdequecor.testing.FakeUsageStatsRepository
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
@@ -32,6 +34,28 @@ class LiveTryOnViewModelTest {
         catalog = catalog,
         pipeline = pipeline,
     )
+
+    @Test
+    fun `opening live try-on with a known color is counted`() {
+        val usage = FakeUsageStatsRepository()
+        val known = catalog.getAll().first().id
+        LiveTryOnViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("colorId" to known)),
+            catalog = catalog,
+            pipeline = pipeline,
+            usageStats = usage,
+        )
+        LiveTryOnViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("colorId" to "cor_inexistente")),
+            catalog = catalog,
+            pipeline = pipeline,
+            usageStats = usage,
+        )
+
+        assertThat(usage.events).containsExactly(
+            UsageEvent.LIVE_TRY_ON_OPENED,
+        )
+    }
 
     @Test
     fun `unknown color shows error without starting camera processing`() {
