@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -167,7 +168,14 @@ private fun LiveCameraPane(
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         val overlay = state.overlay
         if (overlay != null && !overlay.isRecycled) {
-            Image(bitmap = overlay.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+            // Crop = mesmo enquadramento da PreviewView (FILL_CENTER): a tinta cai em cima da unha.
+            Image(
+                bitmap = overlay.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
         if (state.showDebug) {
             NailDebugOverlay(

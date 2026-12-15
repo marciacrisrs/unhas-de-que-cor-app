@@ -25,21 +25,47 @@ class NailColorApplier @Inject constructor() {
         if (nails.isEmpty()) return null
         val out = source.copy(Bitmap.Config.ARGB_8888, true) ?: return null
         val target = polishColor.toArgb()
-        val tr = red(target)
-        val tg = green(target)
-        val tb = blue(target)
-
         var painted = false
         for (nail in nails) {
             if (nail.confidence < MIN_CONFIDENCE) continue
+            // [out] é a cópia da foto: mesma luz, e com a janela já limitada ao quadro.
             val meanLum = meanMaskedLuminance(out, nail.mask)
             if (meanLum < MIN_MEAN_LUMINANCE) continue
-            paintNail(out, nail.mask, tr, tg, tb, meanLum)
+            val mask = featheredMask(nail.mask, PHOTO_FEATHER_RADIUS)
+            paintNail(source, out, mask, target, meanLum, layerOnly = false)
             painted = true
         }
         if (!painted) {
             if (!out.isRecycled) out.recycle()
             return null
+        }
+        return out
+    }
+
+    /**
+     * Camada só com o esmalte (resto transparente), do tamanho de [source].
+     *
+     * O ao vivo desenha esta camada por cima da prévia da câmera em vez do quadro inteiro
+     * repintado: a câmera continua nítida e fluida, e só a tinta segue o ritmo da detecção.
+     * A borda é suavizada um pouco mais que na foto porque a camada é ampliada na tela.
+     */
+    fun applyLayer(
+        source: Bitmap,
+        nails: List<DetectedNail>,
+        polishColor: Color,
+    ): Bitmap? {
+        if (nails.isEmpty()) return null
+        val target = polishColor.toArgb()
+        var out: Bitmap? = null
+        for (nail in nails) {
+            if (nail.confidence < MIN_CONFIDENCE) continue
+            val meanLum = meanMaskedLuminance(source, nail.mask)
+            if (meanLum < MIN_MEAN_LUMINANCE) continue
+            val layer = out ?: Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+                ?: return null
+            out = layer
+            val mask = featheredMask(nail.mask, LIVE_FEATHER_RADIUS)
+            paintNail(source, layer, mask, target, meanLum, layerOnly = true)
         }
         return out
     }
@@ -58,24 +84,34 @@ class NailColorApplier @Inject constructor() {
     }
 
     private fun paintNail(
+        source: Bitmap,
         out: Bitmap,
         mask: NailMask,
-        tr: Int,
-        tg: Int,
-        tb: Int,
+        target: Int,
         meanLum: Float,
+        layerOnly: Boolean,
     ) {
         val window = visibleWindow(out, mask) ?: return
+        val src = readWindow(source, window)
+        // Lê o estado atual de [out]: janelas de unhas vizinhas se sobrepõem e não podem
+        // apagar a tinta já aplicada. A cor sai sempre do pixel original da câmera/foto.
         val buf = readWindow(out, window)
-        forEachMaskedPixel(mask, window, buf) { index, color, alpha ->
-            buf[index] = transformPixel(
-                srcArgb = color,
-                maskAlpha = alpha,
-                targetR = tr,
-                targetG = tg,
-                targetB = tb,
-                meanLum = meanLum,
-            )
+        val tr = red(target)
+        val tg = green(target)
+        val tb = blue(target)
+        forEachMaskedPixel(mask, window, src) { index, color, alpha ->
+            buf[index] = if (layerOnly) {
+                layerPixel(color, alpha, tr, tg, tb, meanLum)
+            } else {
+                transformPixel(
+                    srcArgb = color,
+                    maskAlpha = alpha,
+                    targetR = tr,
+                    targetG = tg,
+                    targetB = tb,
+                    meanLum = meanLum,
+                )
+            }
         }
         out.setPixels(
             buf,
@@ -145,6 +181,8 @@ class NailColorApplier @Inject constructor() {
     companion object {
         const val MIN_CONFIDENCE = DetectionConfidenceFloor.NAIL_COMBINED_MIN
         private const val MIN_MASK_ALPHA = 16
+        internal const val PHOTO_FEATHER_RADIUS = 1
+        internal const val LIVE_FEATHER_RADIUS = 2
         private const val MIN_WEIGHT = 8f
         private const val MIN_MEAN_LUMINANCE = 4f
         private const val FULL_ALPHA = 255f
@@ -170,11 +208,45 @@ class NailColorApplier @Inject constructor() {
             meanLum: Float,
         ): Int {
             if (maskAlpha < MIN_MASK_ALPHA) return srcArgb
-            val sr = red(srcArgb)
-            val sg = green(srcArgb)
-            val sb = blue(srcArgb)
-            val sa = alpha(srcArgb)
-            val lum = luminance(sr, sg, sb)
+            val polish = polishPixel(srcArgb, targetR, targetG, targetB, meanLum)
+            val blend = blendFor(maskAlpha)
+            return argb(
+                alpha(srcArgb),
+                mix(red(srcArgb), red(polish), blend),
+                mix(green(srcArgb), green(polish), blend),
+                mix(blue(srcArgb), blue(polish), blend),
+            )
+        }
+
+        /**
+         * Pixel da camada do ao vivo: a cor do esmalte com a cobertura da máscara no alfa.
+         * Sobre o mesmo pixel da câmera dá o mesmo resultado que [transformPixel].
+         */
+        fun layerPixel(
+            srcArgb: Int,
+            maskAlpha: Int,
+            targetR: Int,
+            targetG: Int,
+            targetB: Int,
+            meanLum: Float,
+        ): Int {
+            if (maskAlpha < MIN_MASK_ALPHA) return 0
+            val polish = polishPixel(srcArgb, targetR, targetG, targetB, meanLum)
+            val a = (blendFor(maskAlpha) * 255f).toInt().coerceIn(0, 255)
+            return (a shl 24) or (polish and 0x00FFFFFF)
+        }
+
+        private fun blendFor(maskAlpha: Int): Float = (maskAlpha / FULL_ALPHA).pow(BLEND_GAMMA)
+
+        /** Esmalte com a luz da unha (sombra e brilho), sem mistura com a cor original. */
+        private fun polishPixel(
+            srcArgb: Int,
+            targetR: Int,
+            targetG: Int,
+            targetB: Int,
+            meanLum: Float,
+        ): Int {
+            val lum = luminance(red(srcArgb), green(srcArgb), blue(srcArgb))
             val safeMean = meanLum.coerceAtLeast(1f)
             val shade = (lum / safeMean).coerceIn(SHADE_MIN, SHADE_MAX)
             var nr = (targetR * shade).toInt().coerceIn(0, 255)
@@ -193,13 +265,44 @@ class NailColorApplier @Inject constructor() {
             nr = mix(nr, targetR, VIVID_AMOUNT)
             ng = mix(ng, targetG, VIVID_AMOUNT)
             nb = mix(nb, targetB, VIVID_AMOUNT)
-            val blend = (maskAlpha / FULL_ALPHA).pow(BLEND_GAMMA)
-            return argb(
-                sa,
-                mix(sr, nr, blend),
-                mix(sg, ng, blend),
-                mix(sb, nb, blend),
-            )
+            return argb(255, nr, ng, nb)
+        }
+
+        /**
+         * Suaviza só para dentro a borda da máscara (média da vizinhança, nunca acima do
+         * alfa original), para a tinta não terminar em degraus de pixel nem invadir a pele.
+         */
+        internal fun featheredMask(mask: NailMask, radius: Int): NailMask {
+            if (radius <= 0 || mask.width <= 0 || mask.height <= 0) return mask
+            val w = mask.width
+            val h = mask.height
+            val src = IntArray(w * h) { mask.alpha[it].toInt() and 0xFF }
+            val horizontal = IntArray(w * h)
+            val span = 2 * radius + 1
+            for (y in 0 until h) {
+                val row = y * w
+                for (x in 0 until w) {
+                    var sum = 0
+                    for (d in -radius..radius) {
+                        val xx = (x + d).coerceIn(0, w - 1)
+                        sum += src[row + xx]
+                    }
+                    horizontal[row + x] = sum / span
+                }
+            }
+            val out = ByteArray(w * h)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    var sum = 0
+                    for (d in -radius..radius) {
+                        val yy = (y + d).coerceIn(0, h - 1)
+                        sum += horizontal[yy * w + x]
+                    }
+                    val i = y * w + x
+                    out[i] = minOf(src[i], sum / span).toByte()
+                }
+            }
+            return mask.copy(alpha = out)
         }
 
         private fun red(c: Int): Int = (c shr 16) and 0xFF

@@ -279,7 +279,7 @@ class TfliteNailPlateSegmenter @Inject constructor(
     private companion object {
         const val MODEL_ASSET = "nail_segmentation_mobilenet_v2.tflite"
         const val CONTEXT_FACTOR = 1.75f
-        const val INFERENCE_THREADS = 2
+        const val INFERENCE_THREADS = 4
         const val CHANNELS = 3
         const val MIN_SIZE = 12
     }

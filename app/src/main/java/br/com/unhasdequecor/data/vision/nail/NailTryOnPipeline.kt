@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import br.com.unhasdequecor.data.vision.HandLandmarkProcessor
 import br.com.unhasdequecor.data.vision.HandLandmarks
+import br.com.unhasdequecor.data.vision.OrientedHandLandmarks
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -66,7 +67,15 @@ class NailTryOnPipeline @Inject constructor(
         if (!stabilize) tracker.reset()
 
         val mediaPipeStartNs = System.nanoTime()
-        val oriented = landmarkProcessor.detectLandmarksWithOrientationFallback(image)
+        // Ao vivo o quadro já chega na orientação certa e um novo vem logo em seguida:
+        // uma passada só do MediaPipe. As variantes (girar, espelhar, clarear) rodavam o
+        // detector até 10+ vezes por quadro quando a mão não estava perfeita, e era isso
+        // que deixava o ao vivo lento. Na foto a busca completa continua.
+        val oriented = if (stabilize) {
+            landmarkProcessor.detectLandmarks(image)?.let { OrientedHandLandmarks(bitmap = image, landmarks = it) }
+        } else {
+            landmarkProcessor.detectLandmarksWithOrientationFallback(image)
+        }
         val mediaPipeMs = elapsedMs(mediaPipeStartNs)
         if (oriented == null) {
             recordMetrics(MetricsRecordInput(
@@ -360,6 +369,17 @@ class NailTryOnPipeline @Inject constructor(
         val paintableCount = DetectionConfidenceFloor.countPaintable(snapshot.nails)
         val maskPaint = if (paintableCount > 0) colorApplier.apply(working, snapshot.nails, polishColor) else null
         return NailTryOnResult(maskPaint ?: working, snapshot.nails, snapshot.landmarks, debugEnabled, snapshot.diagnostics)
+    }
+
+    /**
+     * Só a tinta, em camada transparente do tamanho do quadro, para o ao vivo desenhar
+     * por cima da prévia da câmera. Sem unha pintável (ou em depuração) devolve `null`.
+     */
+    fun recolorLayer(snapshot: NailDetectionSnapshot, polishColor: Color): NailTryOnResult? {
+        if (snapshot.reliability == TryOnReliability.REJECTED || debugEnabled) return null
+        if (DetectionConfidenceFloor.countPaintable(snapshot.nails) == 0) return null
+        val layer = colorApplier.applyLayer(snapshot.workingBitmap, snapshot.nails, polishColor) ?: return null
+        return NailTryOnResult(layer, snapshot.nails, snapshot.landmarks, debugEnabled, snapshot.diagnostics)
     }
 
     private fun segmentationConfidence(mask: NailMask, roi: NailRoi): Float {
