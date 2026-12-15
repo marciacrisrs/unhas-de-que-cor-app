@@ -51,7 +51,7 @@ class NailRoiEstimatorTest {
     }
 
     @Test
-    fun `thumb uses mcp to tip axis instead of collapsed dip`() {
+    fun `thumb search roi starts near the ip joint, not at the mcp`() {
         val hand = openHand(800, 1200)
         val thumb = estimator.estimate(hand, Finger.THUMB)
         assertThat(thumb).isNotNull()
@@ -59,8 +59,10 @@ class NailRoiEstimatorTest {
         assertThat(thumb.lengthPx).isGreaterThan(20f)
         assertThat(thumb.widthPx).isGreaterThan(14f)
         val mcp = ImageCoordinates.toPixel(hand.point(Finger.THUMB.mcpIndex), 800, 1200)
-        assertThat(thumb.axisFromDip.x).isWithin(0.5f).of(mcp.x)
-        assertThat(thumb.axisFromDip.y).isWithin(0.5f).of(mcp.y)
+        val ip = ImageCoordinates.toPixel(hand.point(Finger.THUMB.dipIndex), 800, 1200)
+        val toIp = ImageCoordinates.distancePx(thumb.axisFromDip, ip)
+        val toMcp = ImageCoordinates.distancePx(thumb.axisFromDip, mcp)
+        assertThat(toIp).isLessThan(toMcp)
     }
 
     @Test

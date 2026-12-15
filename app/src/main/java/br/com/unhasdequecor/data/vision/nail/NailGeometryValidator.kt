@@ -1,5 +1,7 @@
 package br.com.unhasdequecor.data.vision.nail
 
+import kotlin.math.abs
+
 /**
  * Deterministic safety barrier for live nail geometry.
  *
@@ -78,18 +80,20 @@ object NailGeometryValidator {
             mask.height > MAX_MASK_DIMENSION_PX
 
     /**
-     * A máscara pode cobrir uma janela maior que a ROI (o segmentador TFLite recorta
-     * [TfliteNailPlateSegmenter] com contexto em volta), mas precisa conter a ROI e não pode
-     * ser desproporcional a ela. Antes exigia a mesma origem, o que descartava toda unha do
+     * A máscara precisa começar na ROI (segmentadores geométricos) ou cobrir uma janela que
+     * contém a ROI (o [TfliteNailPlateSegmenter] recorta com contexto em volta), sem ser
+     * desproporcional a ela. Antes só aceitava a mesma origem, o que descartava toda unha do
      * modelo TFLite no ao vivo.
      */
     private fun hasMaskRoiMismatch(mask: NailMask, roi: NailRoi): Boolean {
         val b = roi.bounds
+        val sameOrigin = abs(mask.originX - b.left) <= MAX_ORIGIN_DELTA_PX &&
+            abs(mask.originY - b.top) <= MAX_ORIGIN_DELTA_PX
         val containsRoi = mask.originX <= b.left + MAX_ORIGIN_DELTA_PX &&
             mask.originY <= b.top + MAX_ORIGIN_DELTA_PX &&
             mask.originX + mask.width >= b.right - MAX_ORIGIN_DELTA_PX &&
             mask.originY + mask.height >= b.bottom - MAX_ORIGIN_DELTA_PX
-        if (!containsRoi) return true
+        if (!sameOrigin && !containsRoi) return true
         return mask.width > b.width() * MAX_MASK_TO_ROI_RATIO + MASK_SLACK_PX ||
             mask.height > b.height() * MAX_MASK_TO_ROI_RATIO + MASK_SLACK_PX
     }
