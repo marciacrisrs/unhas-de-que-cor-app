@@ -6,12 +6,12 @@ Ordem no picker: **pele retinta primeiro** (treino / prioridade mãe), depois mo
 
 | ID | Tom | Uso |
 |----|-----|-----|
-| `retinta_vinho` | Retinta | Treino prioridade |
+| `retinta_vinho` | Retinta | Treino prioridade · máscara calibrada |
 | `retinta_polegar` | Retinta | Treino · pose diversa |
 | `morena_nude` | Morena | Referência |
-| `clara_vermelho` | Clara | **Única máscara calibrada** (`MASK_SAMPLES`) + default do app |
-| `morena_clara_coral` | Morena clara | Unhas curtas |
-| `media_rosa` | Média | Unhas longas |
+| `clara_vermelho` | Clara | Máscara calibrada (`MASK_SAMPLES`) + default do app |
+| `morena_clara_coral` | Morena clara | Unhas curtas · máscara calibrada |
+| `media_rosa` | Média | Unhas longas · máscara calibrada |
 
 Fotos: `app/src/main/assets/hand_samples/`.  
 Máscaras: `app/src/main/assets/hand_nail_masks/`.
@@ -19,8 +19,16 @@ Máscaras: `app/src/main/assets/hand_nail_masks/`.
 ## Máscara calibrada
 
 Só IDs em `NailOverlayAnchors.MASK_SAMPLES` usam PNG de máscara.  
-Hoje: `clara_vermelho`. Demais amostras usam **MediaPipe** na foto (sem elipse).  
-PNGs elipse das outras amostras foram **removidos** do APK.
+Hoje, uma por tom de pele: `clara_vermelho`, `media_rosa`, `morena_clara_coral`, `retinta_vinho`.  
+`morena_nude` (esmalte quase do tom da pele) e `retinta_polegar` (unha natural) seguem com **MediaPipe** na foto.
+
+Como as três máscaras novas (2026-12) foram feitas:
+
+- Semente por unha a partir da máscara anterior; dentro de uma janela em volta dela, separação esmalte × pele por distância de cor em Lab (peso baixo para L, para o brilho não virar pele).
+- Dedos: casco convexo do componente da unha + 1 px, para cobrir a borda do esmalte original.
+- Polegar (visto de lado): sem casco convexo, componente preenchido e limitado à máscara anterior + 6 px, para não pegar pele.
+- Borda suave (gaussiana σ 1,2). Cobertura: 2,8% a 4,5%.
+- Conferido unha a unha em zoom 2x com contorno sobre a foto, e recolorindo para um tom distante (azul) para ver sobras do esmalte original.
 
 Para adicionar uma máscara nova:
 
