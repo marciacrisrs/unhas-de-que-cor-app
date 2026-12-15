@@ -28,7 +28,8 @@ class NailColorApplier @Inject constructor() {
         var painted = false
         for (nail in nails) {
             if (nail.confidence < MIN_CONFIDENCE) continue
-            val meanLum = meanMaskedLuminance(source, nail.mask)
+            // [out] é a cópia da foto: mesma luz, e com a janela já limitada ao quadro.
+            val meanLum = meanMaskedLuminance(out, nail.mask)
             if (meanLum < MIN_MEAN_LUMINANCE) continue
             val mask = featheredMask(nail.mask, PHOTO_FEATHER_RADIUS)
             paintNail(source, out, mask, target, meanLum, layerOnly = false)
