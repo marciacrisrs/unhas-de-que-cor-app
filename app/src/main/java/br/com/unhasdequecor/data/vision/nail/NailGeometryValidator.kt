@@ -1,7 +1,5 @@
 package br.com.unhasdequecor.data.vision.nail
 
-import kotlin.math.abs
-
 /**
  * Deterministic safety barrier for live nail geometry.
  *
@@ -79,9 +77,22 @@ object NailGeometryValidator {
             mask.width > MAX_MASK_DIMENSION_PX ||
             mask.height > MAX_MASK_DIMENSION_PX
 
-    private fun hasMaskRoiMismatch(mask: NailMask, roi: NailRoi): Boolean =
-        abs(mask.originX - roi.bounds.left) > MAX_ORIGIN_DELTA_PX ||
-            abs(mask.originY - roi.bounds.top) > MAX_ORIGIN_DELTA_PX
+    /**
+     * A máscara pode cobrir uma janela maior que a ROI (o segmentador TFLite recorta
+     * [TfliteNailPlateSegmenter] com contexto em volta), mas precisa conter a ROI e não pode
+     * ser desproporcional a ela. Antes exigia a mesma origem, o que descartava toda unha do
+     * modelo TFLite no ao vivo.
+     */
+    private fun hasMaskRoiMismatch(mask: NailMask, roi: NailRoi): Boolean {
+        val b = roi.bounds
+        val containsRoi = mask.originX <= b.left + MAX_ORIGIN_DELTA_PX &&
+            mask.originY <= b.top + MAX_ORIGIN_DELTA_PX &&
+            mask.originX + mask.width >= b.right - MAX_ORIGIN_DELTA_PX &&
+            mask.originY + mask.height >= b.bottom - MAX_ORIGIN_DELTA_PX
+        if (!containsRoi) return true
+        return mask.width > b.width() * MAX_MASK_TO_ROI_RATIO + MASK_SLACK_PX ||
+            mask.height > b.height() * MAX_MASK_TO_ROI_RATIO + MASK_SLACK_PX
+    }
 
     private const val MIN_ROI_WIDTH_PX = 10
     private const val MIN_ROI_HEIGHT_PX = 14
@@ -89,6 +100,9 @@ object NailGeometryValidator {
     private const val MAX_ROI_ASPECT_RATIO = 8f
     private const val MIN_AXIS_LENGTH_PX = 10f
     private const val MIN_MASK_DIMENSION_PX = 8
-    private const val MAX_MASK_DIMENSION_PX = 220
+    // ROI máxima (220) × contexto do TFLite (1,75) com folga de arredondamento.
+    private const val MAX_MASK_DIMENSION_PX = 400
+    private const val MAX_MASK_TO_ROI_RATIO = 2f
+    private const val MASK_SLACK_PX = 4
     private const val MAX_ORIGIN_DELTA_PX = 1
 }

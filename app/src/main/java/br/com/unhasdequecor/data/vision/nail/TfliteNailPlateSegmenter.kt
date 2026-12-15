@@ -18,9 +18,12 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Learned nail-plate segmenter followed by a strict pixel-level boundary
- * refiner. MediaPipe/ROI provide localization only; the learned model supplies
- * the nail-plate evidence and the refiner preserves that evidence conservatively.
+ * Learned nail-plate segmenter. MediaPipe/ROI provide localization only; the
+ * learned model supplies the nail-plate shape. The selected model component is
+ * returned as is, fenced by its own convex hull. The previous strict boundary
+ * refiner grew the paint toward the geometric prior (square edge on the skin at
+ * the cuticle, free edge left unpainted) and dropped nails the model found; see
+ * docs/nail-segmentation-benchmark.md.
  */
 @Singleton
 class TfliteNailPlateSegmenter @Inject constructor(
@@ -28,7 +31,6 @@ class TfliteNailPlateSegmenter @Inject constructor(
 ) : NailSegmenter {
 
     private val lock = Any()
-    private val boundaryRefiner = NailPlateBoundaryRefiner()
     private var interpreter: Interpreter? = null
 
     override fun segment(image: Bitmap, roi: NailRoi): NailMask? {
@@ -76,14 +78,16 @@ class TfliteNailPlateSegmenter @Inject constructor(
             roi = roi,
         ) ?: return null
 
-        val seedMask = NailMask(
+        val hull = componentHull(cleaned, contextRect.width(), contextRect.height(), contextRect.left, contextRect.top)
+            ?: return null
+        return NailMask(
             width = contextRect.width(),
             height = contextRect.height(),
             alpha = cleaned,
             originX = contextRect.left,
             originY = contextRect.top,
+            boundaryPolygon = hull,
         )
-        return boundaryRefiner.refine(image, roi, seedMask)
     }
 
     /**
@@ -356,3 +360,55 @@ internal fun softmaxPositiveChannel(values: FloatArray): Float {
 
 private const val MAX_SEGMENT_CHANNELS = 4
 
+/**
+ * Convex hull (image coordinates) of the non-zero pixels of [alpha], using the
+ * outer corners of the leftmost and rightmost pixel of each row. Returns null
+ * when there are fewer than 3 hull points.
+ */
+internal fun componentHull(
+    alpha: ByteArray,
+    width: Int,
+    height: Int,
+    originX: Int,
+    originY: Int,
+): List<ImageCoordinates.PixelPoint>? {
+    val pts = ArrayList<Pair<Float, Float>>()
+    for (y in 0 until height) {
+        var minX = -1
+        var maxX = -1
+        val row = y * width
+        for (x in 0 until width) {
+            if (alpha[row + x].toInt() and 0xFF != 0) {
+                if (minX < 0) minX = x
+                maxX = x
+            }
+        }
+        if (minX < 0) continue
+        val top = (originY + y).toFloat()
+        val bottom = top + 1f
+        val left = (originX + minX).toFloat()
+        val right = (originX + maxX + 1).toFloat()
+        pts += left to top
+        pts += left to bottom
+        pts += right to top
+        pts += right to bottom
+    }
+    if (pts.size < 3) return null
+    val sorted = pts.distinct().sortedWith(compareBy<Pair<Float, Float>>({ it.first }, { it.second }))
+    if (sorted.size < 3) return null
+    fun cross(o: Pair<Float, Float>, a: Pair<Float, Float>, b: Pair<Float, Float>): Float =
+        (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first)
+    val lower = ArrayList<Pair<Float, Float>>()
+    for (p in sorted) {
+        while (lower.size >= 2 && cross(lower[lower.size - 2], lower[lower.size - 1], p) <= 0f) lower.removeAt(lower.size - 1)
+        lower += p
+    }
+    val upper = ArrayList<Pair<Float, Float>>()
+    for (p in sorted.asReversed()) {
+        while (upper.size >= 2 && cross(upper[upper.size - 2], upper[upper.size - 1], p) <= 0f) upper.removeAt(upper.size - 1)
+        upper += p
+    }
+    val hull = lower.dropLast(1) + upper.dropLast(1)
+    if (hull.size < 3) return null
+    return hull.map { ImageCoordinates.PixelPoint(it.first, it.second) }
+}

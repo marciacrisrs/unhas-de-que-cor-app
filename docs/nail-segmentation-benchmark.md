@@ -129,3 +129,23 @@ As fotos de `hand_samples` só têm unhas longas. Para unhas curtas foi usada um
 Mesmo em unhas curtas a unha costuma passar da landmark TIP (mediana de 0,30 do eixo DIP→TIP), por isso a extensão da ponta ajuda também nelas. O eixo IP→TIP no polegar fazia a placa cobrir a polpa do dedo em fotos de mão aberta ou de lado e pintava pele; voltou para MCP→TIP.
 
 A medição reutilizou as funções de `tools/benchmark_nail_component_selection.py` (com `NAIL_PRIOR=anatomical` e sem ele) sobre as fotos e máscaras da base; o script de comparação em si não entrou no repositório.
+
+## Pipeline Kotlin real e ao vivo (15/dez/2026, depois da 1.0.16)
+
+Na 1.0.16 o ao vivo dizia "não consegui identificar uma unha" com a mão visível, e a foto pintava 3 unhas com a borda torta. As medições acima eram do port em Python, sem os refinadores. Desta vez o código Kotlin do pacote `data/vision/nail` rodou como está numa JVM, com o mesmo modelo TFLite e stubs mínimos de `android.graphics` (o harness não entrou no repositório). Mesmas 52 fotos CC0 de unhas curtas mais as 6 de `hand_samples`; a mão foi detectada em 34, e 29 têm gabarito.
+
+Causas encontradas:
+
+- ao vivo: `NailGeometryValidator` exigia que a máscara começasse no mesmo pixel da ROI. A máscara do TFLite vem no recorte com contexto (ROI × 1,75), então toda unha era descartada como `MASK_ROI_MISMATCH` e o quadro ficava vazio. Num quadro 480×640 (resolução padrão da análise do CameraX), 5 quadros seguidos: 0 unhas antes, 5 unhas depois. Agora a máscara precisa conter a ROI e ter no máximo 2× o tamanho dela;
+- forma: o `StrictNailPlateBoundaryRefiner` estendia a pintura até o polígono geométrico (canto reto sobre a pele na cutícula, ponta da unha sem cor) e às vezes devolvia nada para uma unha que o modelo tinha achado. Agora a máscara é o componente do modelo, cercado pelo próprio casco convexo;
+- polegar: com o eixo MCP→TIP a placa de busca caía longe da unha em polegares de lado. Com a máscara do modelo o eixo IP→TIP encontra muito mais polegares.
+
+| 34 fotos (29 com gabarito) | Antes (1.0.16) | Máscara do modelo, polegar MCP→TIP | Máscara do modelo, polegar IP→TIP (este PR) |
+|---|---|---|---|
+| Unhas pintadas | 131 | 137 | 153 |
+| Fotos com polegar pintado | 6 | 6 | 22 |
+| IoU médio | 0,500 | 0,697 | 0,707 |
+| Precisão (pintado que é unha) | 0,622 | 0,924 | 0,866 |
+| Recall | 0,719 | 0,743 | 0,808 |
+
+O polegar IP→TIP custa precisão: em 3 fotos de polegar de lado a cor passa da unha para a pele do dedo, e em algumas o gabarito da base não marca o polegar, o que conta como erro mesmo quando a cor está na unha. Mesmo assim a tinta fora da unha cai de ~38% para ~13%.
