@@ -36,6 +36,7 @@ class NailTryOnPipeline @Inject constructor(
     private val colorApplier: NailColorApplier,
     private val tracker: NailTracker,
     private val pipelineMetrics: TryOnPipelineMetrics = TryOnPipelineMetrics(),
+    private val frameSegmenter: NailFrameSegmenter = NailFrameSegmenter.NONE,
 ) {
     @Volatile
     var debugEnabled: Boolean = false
@@ -109,7 +110,10 @@ class NailTryOnPipeline @Inject constructor(
         }
 
         val segmentationStartNs = System.nanoTime()
-        val segmented = segmentPaintableNails(working, landmarks)
+        val byFinger = segmentPaintableNails(working, landmarks)
+        // Na foto, unha que a janela do dedo perdeu ainda pode ser achada no quadro inteiro.
+        // Ao vivo fica de fora: uma passada a mais do modelo por quadro pesaria.
+        val segmented = if (stabilize) byFinger else withWholeFrameRecovery(working, landmarks, byFinger)
         val segmentationMs = elapsedMs(segmentationStartNs)
 
         val trackingStartNs = System.nanoTime()
@@ -307,6 +311,25 @@ class NailTryOnPipeline @Inject constructor(
             droppedBySegmentation = droppedBySegmentation,
             droppedByGuard = droppedByGuard,
             hadRois = rois.isNotEmpty(),
+        )
+    }
+
+    private fun withWholeFrameRecovery(
+        working: Bitmap,
+        landmarks: HandLandmarks,
+        segmented: SegmentedNails,
+    ): SegmentedNails {
+        if (segmented.nails.size >= WholeFrameNailRecovery.MAX_NAILS) return segmented
+        val recovered = runCatching {
+            val field = frameSegmenter.segmentFrame(working) ?: return segmented
+            WholeFrameNailRecovery.recover(field, segmented.nails, landmarks)
+        }.getOrDefault(emptyList())
+        if (recovered.isEmpty()) return segmented
+        val fingers = recovered.map { it.finger }.toSet()
+        return segmented.copy(
+            nails = segmented.nails + recovered,
+            diagnostics = segmented.diagnostics.filterNot { it.finger in fingers } +
+                recovered.map { NailMaskDiagnostics.from(it) },
         )
     }
 
