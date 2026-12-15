@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="0" errors="0" skipped="0" time="6.474" timestamp="2026-12-15T16:24:41" hostname="localhost">
+  <testsuite name="br.com.unhasdequecor.ui.visual.MaskRecolorTourTest" tests="1" failures="0" errors="0" skipped="0" time="4.843" timestamp="2026-12-15T16:24:41" hostname="localhost">
+    <properties>
+      <property name="device" value="test(AVD) - 15" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="recolorSamples" classname="br.com.unhasdequecor.ui.visual.MaskRecolorTourTest" time="4.843" />
+  </testsuite>
+</testsuites>
