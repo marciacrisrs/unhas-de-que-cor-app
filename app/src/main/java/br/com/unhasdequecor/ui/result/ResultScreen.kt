@@ -75,6 +75,7 @@ import br.com.unhasdequecor.ui.components.NailPolishMark
 import br.com.unhasdequecor.ui.components.NailSwatch
 import br.com.unhasdequecor.ui.components.PrimaryCtaButton
 import br.com.unhasdequecor.ui.components.SecondaryCtaButton
+import br.com.unhasdequecor.ui.components.SimilarPolishLabel
 import br.com.unhasdequecor.ui.theme.SoftSurfaceShape
 
 private const val PHOTO_WEIGHT = 0.48f
@@ -305,6 +306,7 @@ private fun ResultColorDetails(
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.primary,
         )
+        SimilarPolishLabel(color = color)
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),

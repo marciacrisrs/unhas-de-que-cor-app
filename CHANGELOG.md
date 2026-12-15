@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Resultado
+- Abaixo do nome da cor, "Parecido com: Risqué Duna": o esmalte real mais próximo, do catálogo de 61 cores da Risqué (tom aproximado, tirado do simulador do site da marca). Nada aparece quando nenhum esmalte é parecido o bastante
+
 ### Try-on / unha humana
 - Calibração da placa não extrapola a tip landmark; a ponta do esmalte termina no limite observado da unha
 - Largura do centro do almond ficou conservadora para reduzir spill nas pregas periungueais
