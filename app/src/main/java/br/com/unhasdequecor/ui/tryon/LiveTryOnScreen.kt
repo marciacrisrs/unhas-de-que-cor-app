@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.util.Size
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,6 +14,9 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
@@ -168,7 +172,7 @@ private fun LiveCameraPane(
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         val overlay = state.overlay
         if (overlay != null && !overlay.isRecycled) {
-            // Crop = mesmo enquadramento da PreviewView (FILL_CENTER): a tinta cai em cima da unha.
+            // Quadro analisado já pintado; Crop = mesmo enquadramento da PreviewView (FILL_CENTER).
             Image(
                 bitmap = overlay.asImageBitmap(),
                 contentDescription = null,
@@ -253,8 +257,23 @@ private class LiveCameraSession(
             LiveTryOnLens.FRONT -> CameraSelector.DEFAULT_FRONT_CAMERA
             LiveTryOnLens.BACK -> CameraSelector.DEFAULT_BACK_CAMERA
         }
-        val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+        // Prévia e análise no mesmo formato (4:3): o quadro pintado cobre a prévia sem
+        // deslocar. A análise vai a ~960x720 porque é ela que aparece na tela quando há tinta.
+        val sameAspect = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .build()
+        val analysisResolution = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .setResolutionStrategy(
+                ResolutionStrategy(Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER),
+            )
+            .build()
+        val preview = Preview.Builder()
+            .setResolutionSelector(sameAspect)
+            .build()
+            .also { it.surfaceProvider = previewView.surfaceProvider }
         val analysis = ImageAnalysis.Builder()
+            .setResolutionSelector(analysisResolution)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .build()

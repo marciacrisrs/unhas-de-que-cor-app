@@ -2,6 +2,7 @@ package br.com.unhasdequecor.data.vision
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.Log
 import br.com.unhasdequecor.data.vision.nail.DetectionConfidenceFloor
 import br.com.unhasdequecor.data.vision.nail.ImageCoordinates
@@ -31,6 +32,12 @@ class MediaPipeHandNailDetector @Inject constructor(
     private var landmarker: HandLandmarker? = null
 
     @Volatile
+    private var videoLandmarker: HandLandmarker? = null
+
+    /** Último instante entregue ao modo vídeo; o MediaPipe exige instantes crescentes. */
+    private var lastVideoTimestampMs = 0L
+
+    @Volatile
     private var lastFailure: Throwable? = null
 
     override val detectorFailure: Throwable?
@@ -38,6 +45,9 @@ class MediaPipeHandNailDetector @Inject constructor(
 
     override fun detectLandmarks(bitmap: Bitmap): HandLandmarks? =
         detectLandmarksOnBitmap(bitmap, remap = { it })
+
+    override fun detectLandmarksInVideo(bitmap: Bitmap): HandLandmarks? =
+        detectLandmarksOnBitmap(bitmap, remap = { it }, video = true)
 
     override fun detectLandmarksWithOrientationFallback(bitmap: Bitmap): OrientedHandLandmarks? {
         val created = ArrayList<Bitmap>(OWNED_VARIANT_CAPACITY)
@@ -97,15 +107,22 @@ class MediaPipeHandNailDetector @Inject constructor(
         displayWidth: Int = bitmap.width,
         displayHeight: Int = bitmap.height,
         remap: (ImageCoordinates.NormPoint) -> ImageCoordinates.NormPoint,
+        video: Boolean = false,
     ): HandLandmarks? {
-        // HandLandmarker IMAGE não é thread-safe: serializa init + detect.
+        // HandLandmarker não é thread-safe: serializa init + detect.
         synchronized(this) {
             return runCatching {
-                val marker = landmarkerUnlocked() ?: return null
+                val marker = (if (video) videoLandmarkerUnlocked() else landmarkerUnlocked()) ?: return null
                 lastFailure = null
                 val working = prepareForInference(bitmap)
                 val mpImage = BitmapImageBuilder(working).build()
-                val result = marker.detect(mpImage)
+                val result = if (video) {
+                    val timestamp = maxOf(SystemClock.uptimeMillis(), lastVideoTimestampMs + 1)
+                    lastVideoTimestampMs = timestamp
+                    marker.detectForVideo(mpImage, timestamp)
+                } else {
+                    marker.detect(mpImage)
+                }
                 if (working !== bitmap && !working.isRecycled) {
                     working.recycle()
                 }
@@ -178,6 +195,32 @@ class MediaPipeHandNailDetector @Inject constructor(
         return createLandmarker()
     }
 
+    /** Chamar apenas sob `synchronized(this)`. */
+    private fun videoLandmarkerUnlocked(): HandLandmarker? {
+        videoLandmarker?.let { return it }
+        if (!modelAvailable()) {
+            recordFailure("model", IllegalStateException("asset $MODEL_ASSET ausente"))
+            return null
+        }
+        return runCatching {
+            val options = HandLandmarker.HandLandmarkerOptions.builder()
+                .setBaseOptions(
+                    BaseOptions.builder()
+                        .setModelAssetPath(MODEL_ASSET)
+                        .build(),
+                )
+                .setRunningMode(RunningMode.VIDEO)
+                .setNumHands(1)
+                // Achar a palma continua permissivo como na foto; seguir a mão exige um
+                // pouco mais, senão o modo vídeo "segue" uma mão que já saiu do quadro.
+                .setMinHandDetectionConfidence(MIN_CONFIDENCE)
+                .setMinHandPresenceConfidence(VIDEO_MIN_PRESENCE)
+                .setMinTrackingConfidence(VIDEO_MIN_TRACKING)
+                .build()
+            HandLandmarker.createFromOptions(context, options).also { videoLandmarker = it }
+        }.onFailure { recordFailure("init-video", it) }.getOrNull()
+    }
+
     private fun createLandmarker(): HandLandmarker? {
         if (!modelAvailable()) {
             recordFailure("model", IllegalStateException("asset $MODEL_ASSET ausente"))
@@ -238,6 +281,8 @@ class MediaPipeHandNailDetector @Inject constructor(
          * em relação ao limite anterior de 1280 px.
          */
         private const val MAX_INFERENCE_EDGE = 720
+        private const val VIDEO_MIN_PRESENCE = 0.3f
+        private const val VIDEO_MIN_TRACKING = 0.5f
         /** Bitmaps intermediários (flash/espelho/rotação) — evita realocar a lista quente. */
         private const val OWNED_VARIANT_CAPACITY = 40
     }
