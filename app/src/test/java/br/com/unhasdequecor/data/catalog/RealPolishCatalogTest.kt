@@ -1,0 +1,19 @@
+package br.com.unhasdequecor.data.catalog
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+
+class RealPolishCatalogTest {
+
+    @Test
+    fun `catalog has unique ids, brand and name`() {
+        val polishes = RealPolishCatalog.polishes
+        assertThat(polishes).isNotEmpty()
+        assertThat(polishes.map { it.id }.toSet()).hasSize(polishes.size)
+        polishes.forEach { polish ->
+            assertThat(polish.brand).isNotEmpty()
+            assertThat(polish.name).isNotEmpty()
+            assertThat(polish.hex ushr 24).isEqualTo(0xFFL)
+        }
+    }
+}

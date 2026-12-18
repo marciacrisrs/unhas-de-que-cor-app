@@ -71,6 +71,7 @@ import br.com.unhasdequecor.ui.components.LoadingContent
 import br.com.unhasdequecor.ui.components.NailPolishMark
 import br.com.unhasdequecor.ui.components.NailSwatch
 import br.com.unhasdequecor.ui.components.PrimaryCtaButton
+import br.com.unhasdequecor.ui.components.SimilarPolishLabel
 import br.com.unhasdequecor.ui.theme.SoftSurfaceShape
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -276,6 +277,7 @@ private fun ResultColorHeadline(color: NailColor) {
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+            SimilarPolishLabel(color = color)
         }
     }
 }
