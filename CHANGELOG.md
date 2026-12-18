@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Resultado
+- Abaixo do nome da cor, "Parecido com: Risqué Duna": o esmalte real mais próximo, do catálogo de 61 cores da Risqué (tom aproximado, tirado do simulador do site da marca). Nada aparece quando nenhum esmalte é parecido o bastante
+- O "Parecido com" também sugere 39 cores mais vendidas de Impala (16), Colorama (15), Vult (5) e Avon (3). Essas marcas não publicam o tom, então ele foi estimado pela foto do frasco na loja, e o app só sugere quando a cor é bem próxima (ΔE até 8, contra 13 das cores com tom oficial)
+
 ### Try-on / unha humana
 - Calibração da placa não extrapola a tip landmark; a ponta do esmalte termina no limite observado da unha
 - Largura do centro do almond ficou conservadora para reduzir spill nas pregas periungueais
