@@ -207,13 +207,17 @@ private fun AppNavGraph(
             )
         }
         composable(Routes.HISTORY) {
-            HistoryScreen(onOpenResult = navController::openResultFromHistory)
+            HistoryScreen(
+                onOpenResult = navController::openResultFromHistory,
+                onDiscover = { navController.navigate(Routes.CONTEXT) { launchSingleTop = true } },
+            )
         }
         composable(Routes.FAVORITES) {
             HistoryScreen(
                 onOpenResult = navController::openResultFromHistory,
                 mode = HistoryScreenMode.FAVORITES_ONLY,
                 onBack = { goToSwipeTab(Routes.HOME) },
+                onDiscover = { navController.navigate(Routes.CONTEXT) { launchSingleTop = true } },
             )
         }
         composable(Routes.PROFILE) {
