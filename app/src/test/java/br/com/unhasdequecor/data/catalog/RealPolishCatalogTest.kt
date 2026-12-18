@@ -16,4 +16,11 @@ class RealPolishCatalogTest {
             assertThat(polish.hex ushr 24).isEqualTo(0xFFL)
         }
     }
+
+    @Test
+    fun `only the brand with an official color sample has exact tones`() {
+        val (estimated, official) = RealPolishCatalog.polishes.partition { it.estimated }
+        assertThat(official.map { it.brand }.toSet()).containsExactly("Risqué")
+        assertThat(estimated.map { it.brand }.toSet()).containsExactly("Impala", "Colorama", "Vult", "Avon")
+    }
 }
