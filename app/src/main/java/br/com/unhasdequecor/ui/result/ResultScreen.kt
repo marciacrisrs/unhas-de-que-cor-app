@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,10 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.Refresh
@@ -74,10 +71,7 @@ import br.com.unhasdequecor.ui.components.LoadingContent
 import br.com.unhasdequecor.ui.components.NailPolishMark
 import br.com.unhasdequecor.ui.components.NailSwatch
 import br.com.unhasdequecor.ui.components.PrimaryCtaButton
-import br.com.unhasdequecor.ui.components.SecondaryCtaButton
 import br.com.unhasdequecor.ui.theme.SoftSurfaceShape
-
-private const val PHOTO_WEIGHT = 0.48f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,6 +157,16 @@ internal fun ResultSuccessContent(
     val recommendation = checkNotNull(state.recommendation)
     val color = recommendation.color
     val context = LocalContext.current
+    val onShare = {
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "Minha cor do momento no Unhas de Que Cor? é ${color.name}.",
+            )
+        }
+        context.startActivity(Intent.createChooser(share, "Compartilhar"))
+    }
     AnimatedVisibility(
         visible = true,
         enter = fadeIn() + slideInVertically { it / 5 },
@@ -174,32 +178,21 @@ internal fun ResultSuccessContent(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(modifier = Modifier.height(4.dp))
-            // Layout do guia: foto com o try-on à esquerda, nome e detalhes à direita.
-            ResultColorCard(
+            // A unha é a estrela: a foto com o esmalte ocupa a largura toda e vem primeiro.
+            ResultTryOnPhoto(
                 state = state,
-                recommendation = recommendation,
+                color = color,
                 nailTryOnPipeline = nailTryOnPipeline,
                 onToggleFavorite = onToggleFavorite,
+                onShare = onShare,
                 onOpenHandReference = onOpenHandReference,
-                onOpenLiveTryOn = onOpenLiveTryOn,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            ResultPrimaryActions(
-                isFavorite = state.isFavorite,
-                onToggleFavorite = onToggleFavorite,
-                onShare = {
-                    val share = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(
-                            Intent.EXTRA_TEXT,
-                            "Minha cor do momento no Unhas de Que Cor? é ${color.name}.",
-                        )
-                    }
-                    context.startActivity(Intent.createChooser(share, "Compartilhar"))
-                },
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            SecondaryCtaButton(
+            Spacer(modifier = Modifier.height(14.dp))
+            ResultColorHeadline(color = color)
+            Spacer(modifier = Modifier.height(14.dp))
+            // Uma ação principal; o resto fica abaixo, sem disputar com a foto.
+            PrimaryCtaButton(
                 text = "Experimentar ao vivo",
                 onClick = onOpenLiveTryOn,
                 icon = Icons.Outlined.Videocam,
@@ -208,21 +201,32 @@ internal fun ResultSuccessContent(
                 },
             )
             if (!state.hasHandReference || state.isSampleHand) {
-                Spacer(modifier = Modifier.height(10.dp))
-                SecondaryCtaButton(
-                    text = "Usar minha mão",
+                TextButton(
                     onClick = onOpenHandReference,
-                    icon = Icons.Outlined.PanTool,
-                )
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PanTool,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Ver na foto da minha mão")
+                }
+            } else {
+                Spacer(modifier = Modifier.height(12.dp))
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            ResultTip(tip = color.tip)
-            Spacer(modifier = Modifier.height(14.dp))
-            SimilarColorsSection(
+            SimilarColorsRow(
                 primary = color,
                 similar = recommendation.similarColors,
                 onSelectColor = onSelectColor,
             )
+            Spacer(modifier = Modifier.height(20.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(16.dp))
+            ResultColorDetails(recommendation = recommendation)
+            Spacer(modifier = Modifier.height(14.dp))
+            ResultTip(tip = color.tip)
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = recommendation.rationale,
@@ -251,36 +255,26 @@ internal fun ResultSuccessContent(
 }
 
 @Composable
-private fun ResultColorCard(
-    state: ResultUiState,
-    recommendation: ColorRecommendation,
-    nailTryOnPipeline: NailTryOnPipeline?,
-    onToggleFavorite: () -> Unit,
-    onOpenHandReference: () -> Unit,
-    onOpenLiveTryOn: () -> Unit,
-) {
-    val color = recommendation.color
-    Surface(
-        shape = SoftSurfaceShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            ResultTryOnPhoto(
-                state = state,
-                color = color,
-                nailTryOnPipeline = nailTryOnPipeline,
-                onToggleFavorite = onToggleFavorite,
-                onOpenHandReference = onOpenHandReference,
-                onOpenLiveTryOn = onOpenLiveTryOn,
-                modifier = Modifier.weight(PHOTO_WEIGHT),
+private fun ResultColorHeadline(color: NailColor) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        NailSwatch(
+            colorHex = color.hex,
+            colorName = color.name,
+            width = 28.dp,
+            height = 42.dp,
+            decorative = true,
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+            Text(
+                text = "Sua cor do momento",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ResultColorDetails(
-                recommendation = recommendation,
-                modifier = Modifier
-                    .weight(1f - PHOTO_WEIGHT)
-                    .padding(start = 14.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
+            Text(
+                text = color.name,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
     }
@@ -294,18 +288,6 @@ private fun ResultColorDetails(
 ) {
     val color = recommendation.color
     Column(modifier = modifier) {
-        Text(
-            text = "Sua cor do momento é",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = color.name,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -317,7 +299,7 @@ private fun ResultColorDetails(
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = color.description,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         val matches = listOfNotNull(
@@ -326,28 +308,28 @@ private fun ResultColorDetails(
         )
         if (matches.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "Combina com",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(4.dp))
-            matches.forEach { label ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                matches.forEach { label ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Outlined.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }
@@ -360,8 +342,8 @@ private fun ResultTryOnPhoto(
     color: NailColor,
     nailTryOnPipeline: NailTryOnPipeline?,
     onToggleFavorite: () -> Unit,
+    onShare: () -> Unit,
     onOpenHandReference: () -> Unit,
-    onOpenLiveTryOn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -392,19 +374,19 @@ private fun ResultTryOnPhoto(
                 )
             }
         }
-        // Atalho para o ao vivo no topo da foto: o botão de texto fica abaixo do card.
-        PhotoIconButton(
-            onClick = onOpenLiveTryOn,
-            icon = Icons.Outlined.Videocam,
-            description = "Experimentar a cor ${color.name} ao vivo na câmera",
-            modifier = Modifier.align(Alignment.TopStart),
-        )
-        PhotoIconButton(
-            onClick = onToggleFavorite,
-            icon = if (state.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-            description = if (state.isFavorite) "Remover dos favoritos" else "Salvar nos favoritos",
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
+        // Salvar e compartilhar viram ícones no canto da foto.
+        Row(modifier = Modifier.align(Alignment.TopEnd)) {
+            PhotoIconButton(
+                onClick = onShare,
+                icon = Icons.Outlined.Share,
+                description = "Compartilhar a cor ${color.name}",
+            )
+            PhotoIconButton(
+                onClick = onToggleFavorite,
+                icon = if (state.isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                description = if (state.isFavorite) "Remover dos favoritos" else "Salvar nos favoritos",
+            )
+        }
     }
 }
 
@@ -415,12 +397,12 @@ private fun PhotoIconButton(
     description: String,
     modifier: Modifier = Modifier,
 ) {
-    // 40dp e 6dp de margem: ocupa menos da foto e ainda é fácil de tocar.
+    // 44dp e 8dp de margem: pequeno sobre a foto e ainda fácil de tocar.
     IconButton(
         onClick = onClick,
         modifier = modifier
-            .padding(6.dp)
-            .size(40.dp)
+            .padding(8.dp)
+            .size(44.dp)
             .background(
                 MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                 CircleShape,
@@ -430,36 +412,7 @@ private fun PhotoIconButton(
             imageVector = icon,
             contentDescription = description,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
-private fun ResultPrimaryActions(
-    isFavorite: Boolean,
-    onToggleFavorite: () -> Unit,
-    onShare: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        PrimaryCtaButton(
-            text = if (isFavorite) "Salvo" else "Salvar",
-            onClick = onToggleFavorite,
-            icon = if (isFavorite) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-            modifier = Modifier
-                .weight(1f)
-                .semantics {
-                    contentDescription = if (isFavorite) "Remover dos favoritos" else "Salvar nos favoritos"
-                },
-        )
-        SecondaryCtaButton(
-            text = "Compartilhar",
-            onClick = onShare,
-            icon = Icons.Outlined.Share,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.size(22.dp),
         )
     }
 }
@@ -495,65 +448,54 @@ private fun ResultTip(tip: String) {
 }
 
 @Composable
-private fun SimilarColorsSection(
+private fun SimilarColorsRow(
     primary: NailColor,
     similar: List<NailColor>,
     onSelectColor: (String) -> Unit,
 ) {
     val palette = listOf(primary) + similar
     val names = palette.joinToString { it.name }
-    Surface(
-        shape = SoftSurfaceShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(vertical = 16.dp)) {
-            Text(
-                text = "CORES PARECIDAS",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "Toque para ver no try-on",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-                    .semantics {
-                        contentDescription =
-                            "Cores parecidas. Toque para trocar o esmalte no try-on: $names"
-                    },
-            ) {
-                palette.forEach { item ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(64.dp),
-                    ) {
-                        NailSwatch(
-                            colorHex = item.hex,
-                            colorName = item.name,
-                            width = 52.dp,
-                            height = 72.dp,
-                            selected = item.id == primary.id,
-                            onClick = { onSelectColor(item.id) },
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = item.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                        )
-                    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "Experimente também",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = "Toque para trocar o esmalte na foto",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .semantics {
+                    contentDescription =
+                        "Cores parecidas. Toque para trocar o esmalte no try-on: $names"
+                },
+        ) {
+            palette.forEach { item ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(64.dp),
+                ) {
+                    NailSwatch(
+                        colorHex = item.hex,
+                        colorName = item.name,
+                        width = 48.dp,
+                        height = 68.dp,
+                        selected = item.id == primary.id,
+                        onClick = { onSelectColor(item.id) },
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
                 }
             }
         }
