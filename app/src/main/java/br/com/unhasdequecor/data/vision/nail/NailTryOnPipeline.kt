@@ -69,11 +69,12 @@ class NailTryOnPipeline @Inject constructor(
 
         val mediaPipeStartNs = System.nanoTime()
         // Ao vivo o quadro já chega na orientação certa e um novo vem logo em seguida:
-        // uma passada só do MediaPipe. As variantes (girar, espelhar, clarear) rodavam o
-        // detector até 10+ vezes por quadro quando a mão não estava perfeita, e era isso
-        // que deixava o ao vivo lento. Na foto a busca completa continua.
+        // uma passada só do MediaPipe, no modo vídeo (segue a mão entre quadros). As
+        // variantes (girar, espelhar, clarear) rodavam o detector até 10+ vezes por quadro
+        // quando a mão não estava perfeita, e era isso que deixava o ao vivo lento. Na foto
+        // a busca completa continua.
         val oriented = if (stabilize) {
-            landmarkProcessor.detectLandmarks(image)?.let { OrientedHandLandmarks(bitmap = image, landmarks = it) }
+            landmarkProcessor.detectLandmarksInVideo(image)?.let { OrientedHandLandmarks(bitmap = image, landmarks = it) }
         } else {
             landmarkProcessor.detectLandmarksWithOrientationFallback(image)
         }
@@ -117,7 +118,10 @@ class NailTryOnPipeline @Inject constructor(
         val segmentationMs = elapsedMs(segmentationStartNs)
 
         val trackingStartNs = System.nanoTime()
-        val rawNails = if (stabilize) tracker.stabilize(segmented.nails) else segmented.nails
+        // Ao vivo a tela mostra o próprio quadro analisado com a tinta: a máscara tem de ser
+        // a deste quadro. O rastreador misturava a posição da unha com a do quadro anterior
+        // e a tinta ficava para trás quando a mão se mexia.
+        val rawNails = segmented.nails
         val trackingMs = elapsedMs(trackingStartNs)
         val nails = DetectionConfidenceFloor.filterPaintable(rawNails)
         val diagnostics = segmented.diagnostics.map { diagnostic ->

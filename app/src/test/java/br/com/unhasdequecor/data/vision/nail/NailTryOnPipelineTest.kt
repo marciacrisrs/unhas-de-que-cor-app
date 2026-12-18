@@ -154,7 +154,7 @@ class NailTryOnPipelineTest {
             imageWidth = 200,
             imageHeight = 200,
         )
-        every { landmarkProcessor.detectLandmarks(image) } returns landmarks
+        every { landmarkProcessor.detectLandmarksInVideo(image) } returns landmarks
         every { roiEstimator.estimateAll(landmarks) } returns emptyList()
         val frameSegmenter = mockk<NailFrameSegmenter>()
         val withFrame = NailTryOnPipeline(
