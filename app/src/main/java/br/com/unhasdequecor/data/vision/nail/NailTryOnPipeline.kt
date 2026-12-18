@@ -36,6 +36,7 @@ class NailTryOnPipeline @Inject constructor(
     private val colorApplier: NailColorApplier,
     private val tracker: NailTracker,
     private val pipelineMetrics: TryOnPipelineMetrics = TryOnPipelineMetrics(),
+    private val frameSegmenter: NailFrameSegmenter = NailFrameSegmenter.NONE,
 ) {
     @Volatile
     var debugEnabled: Boolean = false
@@ -68,11 +69,12 @@ class NailTryOnPipeline @Inject constructor(
 
         val mediaPipeStartNs = System.nanoTime()
         // Ao vivo o quadro já chega na orientação certa e um novo vem logo em seguida:
-        // uma passada só do MediaPipe. As variantes (girar, espelhar, clarear) rodavam o
-        // detector até 10+ vezes por quadro quando a mão não estava perfeita, e era isso
-        // que deixava o ao vivo lento. Na foto a busca completa continua.
+        // uma passada só do MediaPipe, no modo vídeo (segue a mão entre quadros). As
+        // variantes (girar, espelhar, clarear) rodavam o detector até 10+ vezes por quadro
+        // quando a mão não estava perfeita, e era isso que deixava o ao vivo lento. Na foto
+        // a busca completa continua.
         val oriented = if (stabilize) {
-            landmarkProcessor.detectLandmarks(image)?.let { OrientedHandLandmarks(bitmap = image, landmarks = it) }
+            landmarkProcessor.detectLandmarksInVideo(image)?.let { OrientedHandLandmarks(bitmap = image, landmarks = it) }
         } else {
             landmarkProcessor.detectLandmarksWithOrientationFallback(image)
         }
@@ -109,11 +111,17 @@ class NailTryOnPipeline @Inject constructor(
         }
 
         val segmentationStartNs = System.nanoTime()
-        val segmented = segmentPaintableNails(working, landmarks)
+        val byFinger = segmentPaintableNails(working, landmarks)
+        // Na foto, unha que a janela do dedo perdeu ainda pode ser achada no quadro inteiro.
+        // Ao vivo fica de fora: uma passada a mais do modelo por quadro pesaria.
+        val segmented = if (stabilize) byFinger else withWholeFrameRecovery(working, landmarks, byFinger)
         val segmentationMs = elapsedMs(segmentationStartNs)
 
         val trackingStartNs = System.nanoTime()
-        val rawNails = if (stabilize) tracker.stabilize(segmented.nails) else segmented.nails
+        // Ao vivo a tela mostra o próprio quadro analisado com a tinta: a máscara tem de ser
+        // a deste quadro. O rastreador misturava a posição da unha com a do quadro anterior
+        // e a tinta ficava para trás quando a mão se mexia.
+        val rawNails = segmented.nails
         val trackingMs = elapsedMs(trackingStartNs)
         val nails = DetectionConfidenceFloor.filterPaintable(rawNails)
         val diagnostics = segmented.diagnostics.map { diagnostic ->
@@ -307,6 +315,25 @@ class NailTryOnPipeline @Inject constructor(
             droppedBySegmentation = droppedBySegmentation,
             droppedByGuard = droppedByGuard,
             hadRois = rois.isNotEmpty(),
+        )
+    }
+
+    private fun withWholeFrameRecovery(
+        working: Bitmap,
+        landmarks: HandLandmarks,
+        segmented: SegmentedNails,
+    ): SegmentedNails {
+        if (segmented.nails.size >= WholeFrameNailRecovery.MAX_NAILS) return segmented
+        val recovered = runCatching {
+            val field = frameSegmenter.segmentFrame(working) ?: return segmented
+            WholeFrameNailRecovery.recover(field, segmented.nails, landmarks)
+        }.getOrDefault(emptyList())
+        if (recovered.isEmpty()) return segmented
+        val fingers = recovered.map { it.finger }.toSet()
+        return segmented.copy(
+            nails = segmented.nails + recovered,
+            diagnostics = segmented.diagnostics.filterNot { it.finger in fingers } +
+                recovered.map { NailMaskDiagnostics.from(it) },
         )
     }
 
