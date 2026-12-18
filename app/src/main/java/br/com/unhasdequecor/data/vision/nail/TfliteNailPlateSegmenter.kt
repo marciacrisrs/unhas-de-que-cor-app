@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
 @Singleton
 class TfliteNailPlateSegmenter @Inject constructor(
     @ApplicationContext private val context: Context,
-) : NailSegmenter {
+) : NailSegmenter, NailFrameSegmenter {
 
     private val lock = Any()
     private var interpreter: Interpreter? = null
@@ -90,6 +90,40 @@ class TfliteNailPlateSegmenter @Inject constructor(
         )
     }
 
+    override fun segmentFrame(image: Bitmap): NailProbabilityField? {
+        if (image.width < MIN_SIZE || image.height < MIN_SIZE) return null
+        var used: Pair<Int, Int>? = null
+        val inference = inferProbability { spec ->
+            val scale = min(
+                spec.inputWidth.toFloat() / image.width,
+                spec.inputHeight.toFloat() / image.height,
+            )
+            val usedWidth = (image.width * scale).roundToInt().coerceIn(1, spec.inputWidth)
+            val usedHeight = (image.height * scale).roundToInt().coerceIn(1, spec.inputHeight)
+            used = usedWidth to usedHeight
+            val scaled = Bitmap.createScaledBitmap(image, usedWidth, usedHeight, true)
+            val scaledPixels = IntArray(usedWidth * usedHeight)
+            scaled.getPixels(scaledPixels, 0, usedWidth, 0, 0, usedWidth, usedHeight)
+            if (scaled !== image) scaled.recycle()
+            // Foto no canto superior esquerdo, resto preto: mesma proporção da foto.
+            val pixels = IntArray(spec.inputWidth * spec.inputHeight)
+            for (y in 0 until usedHeight) {
+                System.arraycopy(scaledPixels, y * usedWidth, pixels, y * spec.inputWidth, usedWidth)
+            }
+            encodePixels(pixels, spec.inputDataType, spec.inputQuantization)
+        } ?: return null
+        val (usedWidth, usedHeight) = used ?: return null
+        return NailProbabilityField(
+            probability = inference.probability,
+            gridWidth = inference.inputWidth,
+            gridHeight = inference.inputHeight,
+            usedWidth = usedWidth,
+            usedHeight = usedHeight,
+            imageWidth = image.width,
+            imageHeight = image.height,
+        )
+    }
+
     /**
      * Result still-try-on runs on `Dispatchers.Default` and Live frames run on
      * the CameraX analyzer thread. Both share this singleton. TFLite's
@@ -97,18 +131,22 @@ class TfliteNailPlateSegmenter @Inject constructor(
      * stay on the same lock. Reading `getOutputTensor` while another thread is
      * inside `run()` is a native crash.
      */
-    private fun inferProbability(inputBitmap: Bitmap): InferenceResult? {
-        val spec: ModelIoSpec
-        synchronized(lock) {
-            spec = snapshotModelIoLocked() ?: return null
-        }
-        val inputBuffer = encodeInput(
+    private fun inferProbability(inputBitmap: Bitmap): InferenceResult? = inferProbability { spec ->
+        encodeInput(
             source = inputBitmap,
             width = spec.inputWidth,
             height = spec.inputHeight,
             dataType = spec.inputDataType,
             quantization = spec.inputQuantization,
         )
+    }
+
+    private fun inferProbability(encode: (ModelIoSpec) -> ByteBuffer): InferenceResult? {
+        val spec: ModelIoSpec
+        synchronized(lock) {
+            spec = snapshotModelIoLocked() ?: return null
+        }
+        val inputBuffer = encode(spec)
         val outputBuffer = ByteBuffer.allocateDirect(spec.outputNumBytes).order(ByteOrder.nativeOrder())
         synchronized(lock) {
             val model = interpreterOrNullLocked() ?: return null
@@ -176,8 +214,16 @@ class TfliteNailPlateSegmenter @Inject constructor(
         val pixels = IntArray(width * height)
         scaled.getPixels(pixels, 0, width, 0, 0, width, height)
         scaled.recycle()
+        return encodePixels(pixels, dataType, quantization)
+    }
+
+    private fun encodePixels(
+        pixels: IntArray,
+        dataType: DataType,
+        quantization: org.tensorflow.lite.Tensor.QuantizationParams,
+    ): ByteBuffer {
         val bytesPerElement = if (dataType == DataType.FLOAT32) 4 else 1
-        val buffer = ByteBuffer.allocateDirect(width * height * CHANNELS * bytesPerElement)
+        val buffer = ByteBuffer.allocateDirect(pixels.size * CHANNELS * bytesPerElement)
             .order(ByteOrder.nativeOrder())
         for (pixel in pixels) {
             val channels = intArrayOf(pixel shr 16 and 0xFF, pixel shr 8 and 0xFF, pixel and 0xFF)

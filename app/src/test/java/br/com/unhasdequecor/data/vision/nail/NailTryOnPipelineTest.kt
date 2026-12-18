@@ -106,6 +106,72 @@ class NailTryOnPipelineTest {
     }
 
     @Test
+    fun `photo recovers nails from the whole frame when finger windows find none`() {
+        val image = mockk<Bitmap>(relaxed = true) {
+            every { width } returns 200
+            every { height } returns 200
+            every { isRecycled } returns false
+        }
+        val landmarks = HandLandmarks(
+            points = List(21) { NormPoint(0.5f, 0.3f) },
+            imageWidth = 200,
+            imageHeight = 200,
+        )
+        every {
+            landmarkProcessor.detectLandmarksWithOrientationFallback(image)
+        } returns OrientedHandLandmarks(bitmap = image, landmarks = landmarks)
+        every { roiEstimator.estimateAll(landmarks) } returns emptyList()
+        val probability = FloatArray(100 * 100)
+        for (y in 20..34) for (x in 44..56) probability[y * 100 + x] = 0.95f
+        val frameSegmenter = mockk<NailFrameSegmenter> {
+            every { segmentFrame(image) } returns NailProbabilityField(probability, 100, 100, 100, 100, 200, 200)
+        }
+        val withFrame = NailTryOnPipeline(
+            landmarkProcessor = landmarkProcessor,
+            roiEstimator = roiEstimator,
+            segmenter = segmenter,
+            colorApplier = colorApplier,
+            tracker = tracker,
+            frameSegmenter = frameSegmenter,
+        )
+
+        val snapshot = checkNotNull(withFrame.detect(image, stabilize = false))
+
+        assertThat(snapshot.nails).hasSize(1)
+        assertThat(snapshot.diagnostics.single { it.finger == snapshot.nails.single().finger }.stage)
+            .isNotEqualTo(NailDiagnosticStage.ROI_REJECTED)
+    }
+
+    @Test
+    fun `live frames never pay for the whole frame pass`() {
+        val image = mockk<Bitmap>(relaxed = true) {
+            every { width } returns 200
+            every { height } returns 200
+            every { isRecycled } returns false
+        }
+        val landmarks = HandLandmarks(
+            points = List(21) { NormPoint(0.5f, 0.3f) },
+            imageWidth = 200,
+            imageHeight = 200,
+        )
+        every { landmarkProcessor.detectLandmarks(image) } returns landmarks
+        every { roiEstimator.estimateAll(landmarks) } returns emptyList()
+        val frameSegmenter = mockk<NailFrameSegmenter>()
+        val withFrame = NailTryOnPipeline(
+            landmarkProcessor = landmarkProcessor,
+            roiEstimator = roiEstimator,
+            segmenter = segmenter,
+            colorApplier = colorApplier,
+            tracker = tracker,
+            frameSegmenter = frameSegmenter,
+        )
+
+        withFrame.detect(image, stabilize = true)
+
+        verify(exactly = 0) { frameSegmenter.segmentFrame(any()) }
+    }
+
+    @Test
     fun `detect then recolor avoids second landmark pass`() {
         val image = mockk<Bitmap>(relaxed = true) {
             every { width } returns 200
