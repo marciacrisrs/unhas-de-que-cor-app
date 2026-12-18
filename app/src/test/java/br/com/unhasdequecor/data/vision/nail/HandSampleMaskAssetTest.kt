@@ -17,7 +17,12 @@ class HandSampleMaskAssetTest {
     @Test
     fun `calibrated mask assets match photo size and coverage gate`() {
         val assetsRoot = resolveAssetsRoot()
-        val calibrated = listOf("clara_vermelho")
+        val calibrated = listOf(
+            "clara_vermelho",
+            "media_rosa",
+            "morena_clara_coral",
+            "retinta_vinho",
+        )
         for (id in calibrated) {
             assertThat(NailOverlayAnchors.hasMaskAsset(id)).isTrue()
             val maskFile = File(assetsRoot, "hand_nail_masks/$id.png")
@@ -57,11 +62,8 @@ class HandSampleMaskAssetTest {
     fun `uncalibrated samples have no mask png in assets`() {
         val assetsRoot = resolveAssetsRoot()
         val uncalibrated = listOf(
-            "media_rosa",
             "morena_nude",
-            "retinta_vinho",
             "retinta_polegar",
-            "morena_clara_coral",
         )
         for (id in uncalibrated) {
             assertThat(NailOverlayAnchors.hasMaskAsset(id)).isFalse()

@@ -1,77 +1,90 @@
-# Play Console — textos e assets (1.0.13)
+# Play Console — ficha da loja (1.0.17+)
 
-Use com [`docs/release.md`](release.md) e [`docs/privacy-policy.md`](privacy-policy.md).
+Use com [`docs/privacy-policy.md`](privacy-policy.md) e
+[`docs/play-console-formularios.md`](play-console-formularios.md).
+Textos conferidos com o código em 15/12/2026 (master `7fd9e88`).
 
 ## Identidade
 
 | Campo | Valor |
 |-------|--------|
-| Nome | Unhas de Que Cor? |
+| Nome do app (até 30) | `Unhas de Que Cor?` (17 caracteres) |
+| Alternativa com palavra de busca | `Unhas de Que Cor? Esmaltes` (26 caracteres) |
 | Application ID | `br.com.unhasdequecor` |
-| Idioma padrão | Português (Brasil) |
-| Categoria sugerida | Estilo de vida / Beleza |
+| Idioma padrão | Português (Brasil) — pt-BR |
+| Tipo / categoria | App · Beleza |
+| Tags sugeridas | Beleza, Estilo de vida |
+| E-mail de contato | o mesmo da política de privacidade |
 
-## Descrição curta (≤80 caracteres)
+O nome com "Esmaltes" ajuda na busca, mas a Google recusa nome que repete
+palavra-chave sem motivo; "Esmaltes" descreve o app, então é aceitável.
 
-```text
-Descubra a cor de unha do momento — com try-on na sua foto.
-```
+## Descrição curta (até 80)
 
-## Descrição completa
-
-```text
-Menos dúvida. Mais unha bonita.
-
-O Unhas de Que Cor? transforma o “que cor eu passo?” em uma escolha simples e divertida. Informe o contexto (ocasião, humor, estilo) — ou deixe o app escolher por você — e receba uma sugestão personalizada.
-
-Destaques:
-• Recomendação por contexto ou “escolhe por mim”
-• Try-on na foto real da sua mão (offline, no aparelho)
-• Cadastre sua mão pela câmera, galeria ou amostras
-• Histórico e favoritos salvos só no seu celular
-• Temas claro e escuro
-
-Privacidade: o app é offline. Fotos e preferências ficam no dispositivo; a foto da mão não entra no backup automático do Android.
-
-Não existe cor certa ou errada — existe a sugestão que combina com aquele momento.
-```
-
-## O que há de novo (1.0.13)
+Principal (74 caracteres):
 
 ```text
-Try-on mais honesto na unha:
-• Esmalte só na placa detectada — sem adesivo/elipse na pele
-• Live: se a unha sair do quadro, a cor some em vez de pintar o dorso
-• Avisos claros quando a mão ou unha não são detectadas
+A cor certa para o seu momento. Veja o esmalte na sua mão antes de pintar.
 ```
 
-(Detalhe técnico: ver `CHANGELOG.md`. Versões anteriores: 1.0.0–1.0.12.)
+Alternativa (65 caracteres):
 
-## Classificação de conteúdo
+```text
+A cor certa para o seu momento, com prévia do esmalte na sua mão.
+```
 
-- Sem violência, conteúdo sexual, drogas ou linguagem ofensiva
-- Questionário IARC: responder conforme o app (geralmente “Todos” / PEGI 3 / similar)
+## Descrição completa (até 4.000)
 
-## Política de privacidade
+```text
+A cor certa para o seu momento.
 
-1. Publique `docs/privacy-policy.md` em URL HTTPS pública (contato: marciacrisrs@gmail.com).
-2. Cole a URL em Play Console → Política do app → Privacidade.
+Vai trabalhar, sair num encontro, viajar ou ficar em casa? Está romântica, tranquila, criativa ou cheia de energia? Conte o momento e o Unhas de Que Cor? sugere um esmalte que combina com ele. Sem cor certa ou errada: existe a cor que faz sentido para hoje.
 
-## Assets (checklist)
+VEJA ANTES DE PINTAR
+• Prévia da cor numa foto da sua mão, tirada na hora ou escolhida da galeria, ou numa mão de exemplo.
+• Prova ao vivo com a câmera: mexa a mão e veja a cor nas unhas.
+• A cor fica só na unha, no formato dela.
 
-| Asset | Spec | Status |
+ESCOLHA DO SEU JEITO
+• Por contexto: ocasião e humor.
+• "Escolhe por mim": uma surpresa quando bate a dúvida.
+• Inspiração do dia na tela inicial.
+• Estilos preferidos (clássico, delicado, ousado, minimalista e outros) para afinar as sugestões.
+
+GUARDE O QUE GOSTOU
+• Favoritos e histórico das cores que você viu.
+• Cores parecidas e dica de combinação em cada sugestão.
+• Compartilhe a sua cor do momento com quem quiser.
+
+SEU CELULAR, SEUS DADOS
+O app funciona sem internet. A foto da sua mão, a câmera ao vivo, o histórico e os favoritos ficam só no seu celular; nada é enviado para servidores. Sem cadastro, sem anúncios.
+
+Temas claro e escuro.
+```
+
+(Cerca de 1.200 caracteres. Sem emoji e sem "melhor app": a Google pode
+recusar promessas e símbolos em excesso.)
+
+## O que há de novo
+
+Usar `distribution/whatsnew/whatsnew-pt-BR` (gerado pelo release).
+
+## Imagens
+
+| Asset | Especificação da Play | Onde está |
 |-------|------|--------|
-| Ícone hi-res | 512×512 PNG | [ ] gerar a partir do launcher |
-| Feature graphic | 1024×500 | [ ] |
-| Screenshots phone | ≥2 (ideal 4–8), sem notch mock obrigatório | [ ] Home, Result+try-on, Minha mão, Histórico |
-| Screenshots tablet | opcional | [ ] |
+| Ícone | 512×512 PNG, 32 bits | `loja/icone-512.png` (pasta do projeto no Claude Duet) |
+| Gráfico de recursos | 1024×500 PNG ou JPG | `loja/grafico-recursos-1024x500.png` |
+| Capturas de celular | 2 a 8; lado maior no máximo 2× o menor | `loja/capturas/` (1080×1920) |
 
-Sugestão de ordem nas screenshots: Home → Result com try-on → Minha mão → Favoritos/Histórico.
+As capturas do emulador saem em 1080×2400 (20:9), o que passa do limite de
+2:1; por isso vão numa moldura 1080×1920 com uma frase no topo
+(`tools/store_assets.py`, que também gera o ícone e o gráfico).
+
+Ordem sugerida: 1 Resultado com a cor na mão · 2 Ao vivo (print do celular,
+o emulador não tem mão na câmera) · 3 Por contexto · 4 Início · 5 Histórico
+e favoritos · 6 tema escuro.
 
 ## Conta e assinatura
 
-1. Criar app no Play Console (ou usar existente).
-2. Ativar **Play App Signing** (recomendado): envie o upload key / deixe o Google gerenciar a key de assinatura.
-3. Gerar upload keystore local: `scripts/generate-upload-keystore.sh`
-4. Configurar `RELEASE_*` (ver `docs/release.md`) e gerar AAB: `./gradlew :app:bundleRelease`
-5. Internal testing → closed → production quando o smoke passar.
+Ver [`docs/release.md`](release.md).
