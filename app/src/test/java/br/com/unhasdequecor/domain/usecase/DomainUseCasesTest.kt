@@ -11,9 +11,11 @@ import br.com.unhasdequecor.domain.model.RecommendationSource
 import br.com.unhasdequecor.domain.model.UserPreferences
 import br.com.unhasdequecor.domain.recommendation.RecommendationEngine
 import br.com.unhasdequecor.domain.time.Clock
+import br.com.unhasdequecor.domain.usage.UsageEvent
 import br.com.unhasdequecor.testing.FakeColorCatalogRepository
 import br.com.unhasdequecor.testing.FakeHistoryRepository
 import br.com.unhasdequecor.testing.FakePreferencesRepository
+import br.com.unhasdequecor.testing.FakeUsageStatsRepository
 import br.com.unhasdequecor.testing.TestColorCatalog
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -70,6 +72,15 @@ class DomainUseCasesTest {
         assertThat(history.isFavorite("dia_nude")).isTrue()
         useCase("dia_nude", currentlyFavorite = true)
         assertThat(history.isFavorite("dia_nude")).isFalse()
+    }
+
+    @Test
+    fun `adding a favorite is counted once and removing is not`() = runTest {
+        val usage = FakeUsageStatsRepository()
+        val useCase = ToggleFavoriteUseCase(history, usage)
+        useCase("dia_nude", currentlyFavorite = false)
+        useCase("dia_nude", currentlyFavorite = true)
+        assertThat(usage.events).containsExactly(UsageEvent.FAVORITE_ADDED)
     }
 
     @Test

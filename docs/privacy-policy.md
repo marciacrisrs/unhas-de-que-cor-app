@@ -19,6 +19,7 @@ nenhum dado seu.
 | Estilos preferidos | Ajustar as sugestões | Sim |
 | Histórico de cores sugeridas (cor, ocasião e humor escolhidos, data) | Rever sugestões anteriores | Sim |
 | Favoritos | Guardar as cores de que você gostou | Sim |
+| Resumo de uso (dia do primeiro uso, dias em que abriu o app, número de sugestões vistas, de favoritos e de provas ao vivo) | Mostrar o seu resumo na tela **Sobre** | Sim |
 
 Esses dados ficam no armazenamento interno do app, que outros apps não leem.
 O backup do Android, quando você o ativa nas configurações do celular, é
@@ -43,7 +44,9 @@ exemplo.
 
 O app remove a permissão de internet. Ele não usa análise de uso,
 relatórios de falha remotos, anúncios, login nem qualquer outro serviço que
-receba dados.
+receba dados. O resumo de uso é contado só no celular, sem identificador e
+sem foto, e só sai dele se você tocar em **Enviar resumo** na tela **Sobre**
+e escolher para quem e por qual app enviar.
 
 ## Compartilhamento
 

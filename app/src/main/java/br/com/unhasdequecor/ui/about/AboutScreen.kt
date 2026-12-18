@@ -23,11 +23,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.unhasdequecor.BuildConfig
 import br.com.unhasdequecor.ui.components.BrandLogoLockup
 import br.com.unhasdequecor.ui.components.NailPolishMark
@@ -40,8 +43,10 @@ private const val GITHUB_LABEL = "github.com/marciacrisrs/unhas-de-que-cor-app"
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
+    viewModel: AboutViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val usageSummary by viewModel.usageSummaryText.collectAsStateWithLifecycle()
     val versionLabel = "Versão ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
     Column(
@@ -112,6 +117,17 @@ fun AboutScreen(
                     "• Histórico e favoritos salvos neste aparelho",
             )
             Spacer(modifier = Modifier.height(16.dp))
+            UsageSummarySection(
+                summary = usageSummary,
+                onShare = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, usageSummary)
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(send, "Enviar resumo")) }
+                },
+            )
+            Spacer(modifier = Modifier.height(16.dp))
 
             Surface(
                 shape = SoftSurfaceShape,
@@ -157,6 +173,48 @@ fun AboutScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(40.dp))
+        }
+    }
+}
+
+@Composable
+private fun UsageSummarySection(
+    summary: String,
+    onShare: () -> Unit,
+) {
+    Surface(
+        shape = SoftSurfaceShape,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Seu uso no teste",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Estes números ficam só neste celular. Se você está testando o app, " +
+                    "toque em Enviar resumo e cole no formulário de retorno.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            TextButton(
+                onClick = onShare,
+                enabled = summary.isNotBlank(),
+                modifier = Modifier.semantics {
+                    contentDescription = "Enviar resumo de uso"
+                },
+            ) {
+                Text("Enviar resumo")
+            }
         }
     }
 }

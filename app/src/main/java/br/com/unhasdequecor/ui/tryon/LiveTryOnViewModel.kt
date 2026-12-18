@@ -16,6 +16,9 @@ import br.com.unhasdequecor.data.vision.nail.NailTryOnPipeline
 import br.com.unhasdequecor.data.vision.nail.TryOnPreviewClaim
 import br.com.unhasdequecor.data.vision.nail.TryOnReliability
 import br.com.unhasdequecor.domain.repository.ColorCatalogRepository
+import br.com.unhasdequecor.domain.repository.NoOpUsageStatsRepository
+import br.com.unhasdequecor.domain.repository.UsageStatsRepository
+import br.com.unhasdequecor.domain.usage.UsageEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +45,7 @@ class LiveTryOnViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     catalog: ColorCatalogRepository,
     private val pipeline: NailTryOnPipeline,
+    private val usageStats: UsageStatsRepository = NoOpUsageStatsRepository,
 ) : ViewModel() {
     private val processing = AtomicBoolean(false)
     private val sessionClosed = AtomicBoolean(false)
@@ -64,6 +68,7 @@ class LiveTryOnViewModel @Inject constructor(
                 polishColor = Color(color.hex),
                 showDebug = pipeline.debugEnabled,
             )
+            usageStats.track(UsageEvent.LIVE_TRY_ON_OPENED)
         }
     }
 
