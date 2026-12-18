@@ -48,11 +48,13 @@ fun MainTabsPager(
             Routes.HISTORY -> HistoryScreen(
                 onOpenResult = onOpenResultFromHistory,
                 mode = HistoryScreenMode.FULL,
+                onDiscover = onChooseByContext,
                 viewModel = hiltViewModel(key = "tab_history"),
             )
             Routes.FAVORITES -> HistoryScreen(
                 onOpenResult = onOpenResultFromHistory,
                 mode = HistoryScreenMode.FAVORITES_ONLY,
+                onDiscover = onChooseByContext,
                 viewModel = hiltViewModel(key = "tab_favorites"),
             )
             Routes.PROFILE -> ProfileScreen(

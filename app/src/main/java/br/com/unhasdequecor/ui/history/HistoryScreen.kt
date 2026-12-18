@@ -36,10 +36,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import br.com.unhasdequecor.ui.components.EmptyContent
 import br.com.unhasdequecor.ui.components.FilterTab
 import br.com.unhasdequecor.ui.components.HistoryRow
 import br.com.unhasdequecor.ui.components.HistoryRowModel
+import br.com.unhasdequecor.ui.components.NailEmptyState
 import br.com.unhasdequecor.ui.components.NailPolishMark
 import br.com.unhasdequecor.ui.theme.SoftSurfaceShape
 
@@ -49,6 +49,7 @@ fun HistoryScreen(
     onOpenResult: (HistoryRowUi) -> Unit,
     mode: HistoryScreenMode = HistoryScreenMode.FULL,
     onBack: (() -> Unit)? = null,
+    onDiscover: (() -> Unit)? = null,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -96,14 +97,18 @@ fun HistoryScreen(
             }
 
             if (state.isEmpty) {
-                EmptyContent(
-                    message = if (state.filter == HistoryFilter.FAVORITES ||
-                        mode == HistoryScreenMode.FAVORITES_ONLY
-                    ) {
-                        "Nenhuma favorita ainda. Salve uma recomendação com o coração."
+                val favoritesEmpty = state.filter == HistoryFilter.FAVORITES ||
+                    mode == HistoryScreenMode.FAVORITES_ONLY
+                NailEmptyState(
+                    title = if (favoritesEmpty) "Sem favoritas ainda" else "Seu histórico começa aqui",
+                    message = if (favoritesEmpty) {
+                        "Toque no coração de uma cor sugerida para guardar ela aqui."
                     } else {
-                        "Seu histórico aparece aqui depois da primeira recomendação."
+                        "Cada cor sugerida para você fica guardada neste aparelho."
                     },
+                    actionLabel = "Descobrir minha cor",
+                    onAction = onDiscover,
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             } else {
                 HistoryList(
