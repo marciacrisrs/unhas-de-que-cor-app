@@ -10,11 +10,14 @@ import kotlin.math.sqrt
  * Acha o esmalte real mais parecido com uma cor do app.
  *
  * Compara os tons no espaço CIELAB (distância ΔE 1976). Acima de [maxDeltaE] as cores já são
- * diferentes a olho nu, e o app prefere não sugerir nada a sugerir um esmalte errado.
+ * diferentes a olho nu, e o app prefere não sugerir nada a sugerir um esmalte errado. Esmaltes com
+ * tom estimado pela foto do frasco ([RealPolish.estimated]) só entram até [maxDeltaEEstimated], mais
+ * apertado, porque o tom de referência já carrega erro.
  */
 class RealPolishMatcher(
     private val polishes: List<RealPolish>,
     private val maxDeltaE: Double = DEFAULT_MAX_DELTA_E,
+    private val maxDeltaEEstimated: Double = DEFAULT_MAX_DELTA_E_ESTIMATED,
 ) {
     fun closestTo(color: NailColor): RealPolish? = closestTo(color.hex)
 
@@ -22,13 +25,16 @@ class RealPolishMatcher(
         val target = toLab(argb)
         return polishes
             .map { it to deltaE(target, toLab(it.hex)) }
-            .filter { (_, distance) -> distance <= maxDeltaE }
+            .filter { (polish, distance) -> distance <= limitFor(polish) }
             .minByOrNull { (_, distance) -> distance }
             ?.first
     }
 
+    private fun limitFor(polish: RealPolish): Double = if (polish.estimated) maxDeltaEEstimated else maxDeltaE
+
     companion object {
         const val DEFAULT_MAX_DELTA_E = 13.0
+        const val DEFAULT_MAX_DELTA_E_ESTIMATED = 8.0
 
         private const val CHANNEL_MAX = 255.0
         private const val SRGB_LINEAR_LIMIT = 0.04045
