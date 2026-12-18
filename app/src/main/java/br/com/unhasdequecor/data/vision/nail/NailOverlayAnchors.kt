@@ -6,6 +6,7 @@ package br.com.unhasdequecor.data.vision.nail
  * (exceto `retinta_polegar`: polegar erguido + unhas de frente — diversidade de pose/tom).
  *
  * Preferência: máscara em `hand_nail_masks/` (recoloração). As âncoras são fallback.
+ * Nas amostras com máscara, o centro de cada âncora é o centróide da unha na máscara.
  */
 data class NailOverlayAnchor(
     val centerX: Float,
@@ -38,11 +39,11 @@ object NailOverlayAnchors {
             NailOverlayAnchor(0.677f, 0.637f, 0.075f, 0.085f, 28f),
         ),
         "media_rosa" to listOf(
-            NailOverlayAnchor(0.444f, 0.158f, 0.080f, 0.105f, -16f),
-            NailOverlayAnchor(0.482f, 0.290f, 0.075f, 0.110f, -3f),
-            NailOverlayAnchor(0.532f, 0.386f, 0.080f, 0.115f, 4f),
-            NailOverlayAnchor(0.566f, 0.482f, 0.075f, 0.110f, 12f),
-            NailOverlayAnchor(0.552f, 0.568f, 0.070f, 0.100f, 20f),
+            NailOverlayAnchor(0.459f, 0.153f, 0.080f, 0.105f, -16f),
+            NailOverlayAnchor(0.508f, 0.281f, 0.075f, 0.110f, -3f),
+            NailOverlayAnchor(0.540f, 0.388f, 0.080f, 0.115f, 4f),
+            NailOverlayAnchor(0.576f, 0.481f, 0.075f, 0.110f, 12f),
+            NailOverlayAnchor(0.573f, 0.562f, 0.070f, 0.100f, 20f),
         ),
         "morena_nude" to listOf(
             NailOverlayAnchor(0.400f, 0.195f, 0.075f, 0.085f, -22f),
@@ -52,11 +53,11 @@ object NailOverlayAnchors {
             NailOverlayAnchor(0.650f, 0.635f, 0.070f, 0.085f, 25f),
         ),
         "retinta_vinho" to listOf(
-            NailOverlayAnchor(0.355f, 0.195f, 0.080f, 0.090f, -18f),
-            NailOverlayAnchor(0.430f, 0.375f, 0.085f, 0.100f, -4f),
-            NailOverlayAnchor(0.510f, 0.475f, 0.090f, 0.105f, 3f),
-            NailOverlayAnchor(0.590f, 0.555f, 0.085f, 0.100f, 13f),
-            NailOverlayAnchor(0.665f, 0.620f, 0.075f, 0.090f, 23f),
+            NailOverlayAnchor(0.318f, 0.250f, 0.080f, 0.090f, -18f),
+            NailOverlayAnchor(0.392f, 0.399f, 0.085f, 0.100f, -4f),
+            NailOverlayAnchor(0.486f, 0.448f, 0.090f, 0.105f, 3f),
+            NailOverlayAnchor(0.563f, 0.505f, 0.085f, 0.100f, 13f),
+            NailOverlayAnchor(0.623f, 0.568f, 0.075f, 0.090f, 23f),
         ),
         // Pose diversa (polegar erguido + unhas de frente) — pele retinta.
         "retinta_polegar" to listOf(
@@ -67,11 +68,11 @@ object NailOverlayAnchors {
             NailOverlayAnchor(0.588f, 0.790f, 0.115f, 0.065f, 14f),
         ),
         "morena_clara_coral" to listOf(
-            NailOverlayAnchor(0.400f, 0.175f, 0.070f, 0.075f, -16f),
-            NailOverlayAnchor(0.480f, 0.345f, 0.075f, 0.080f, -2f),
-            NailOverlayAnchor(0.545f, 0.435f, 0.080f, 0.085f, 5f),
-            NailOverlayAnchor(0.610f, 0.515f, 0.075f, 0.080f, 14f),
-            NailOverlayAnchor(0.675f, 0.580f, 0.070f, 0.070f, 24f),
+            NailOverlayAnchor(0.446f, 0.151f, 0.070f, 0.075f, -16f),
+            NailOverlayAnchor(0.487f, 0.360f, 0.075f, 0.080f, -2f),
+            NailOverlayAnchor(0.551f, 0.455f, 0.080f, 0.085f, 5f),
+            NailOverlayAnchor(0.622f, 0.518f, 0.075f, 0.080f, 14f),
+            NailOverlayAnchor(0.686f, 0.567f, 0.070f, 0.070f, 24f),
         ),
     )
 
@@ -82,11 +83,15 @@ object NailOverlayAnchors {
         sampleId != null && sampleId in MASK_SAMPLES
 
     /**
-     * Só `clara_vermelho` tem máscara espacialmente crível (placa, não elipse).
-     * Demais IDs no catálogo usam MediaPipe na foto da amostra. PNGs elipse foram
-     * removidos do APK para não voltarem a `MASK_SAMPLES` por engano.
+     * Amostras com máscara de placa (contorno da unha, borda suave), uma por tom de pele:
+     * clara, média, morena clara e retinta. Centros das âncoras vêm dos centróides dessas
+     * máscaras. `morena_nude` (esmalte perto do tom da pele) e `retinta_polegar` (unha
+     * natural) seguem com MediaPipe na foto da amostra.
      */
     private val MASK_SAMPLES = setOf(
         "clara_vermelho",
+        "media_rosa",
+        "morena_clara_coral",
+        "retinta_vinho",
     )
 }
