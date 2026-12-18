@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -63,7 +64,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.unhasdequecor.domain.model.HistoryEntry
 import br.com.unhasdequecor.ui.components.BrandHeader
-import br.com.unhasdequecor.ui.components.NailPolishMark
 import br.com.unhasdequecor.ui.theme.RecommendationCardShape
 import br.com.unhasdequecor.ui.theme.SoftSurfaceShape
 
@@ -472,7 +472,8 @@ private fun InspirationCard(
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
-            NailPolishMark(markSize = 96.dp, polishColor = polishColor, decorative = true)
+            // A unha pintada é a estrela do card, no lugar do frasco.
+            PolishedNailArt(polishColor = polishColor)
         }
     }
 }
@@ -569,6 +570,33 @@ private fun ExploreTile(
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun PolishedNailArt(polishColor: Color) {
+    val nailShape = RoundedCornerShape(
+        topStartPercent = 50,
+        topEndPercent = 50,
+        bottomStartPercent = 24,
+        bottomEndPercent = 24,
+    )
+    Box(
+        modifier = Modifier
+            .size(width = 68.dp, height = 96.dp)
+            .clip(nailShape)
+            .background(polishColor)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), nailShape)
+            .clearAndSetSemantics { },
+    ) {
+        // Brilho do esmalte: faixa clara e suave perto da borda esquerda.
+        Box(
+            modifier = Modifier
+                .padding(start = 14.dp, top = 18.dp)
+                .size(width = 10.dp, height = 40.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.38f)),
         )
     }
 }
