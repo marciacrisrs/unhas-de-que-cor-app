@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Foto e ao vivo
+- O polegar fica fora do preenchimento de buracos do #189: visto de lado, ele juntava a pele de cima à unha (#191)
+
+## 1.0.24 — (versionCode 25) · teste fechado, 19/12/2026
+
+### Foto e ao vivo
 - Buracos e "mordidas" que o modelo deixava dentro da unha passam a ser pintados, dentro do próprio contorno da máscara; não pinta fora dele nem junta pedaços separados (#189)
 
 ## 1.0.23 — (versionCode 24) · teste fechado, 19/12/2026
