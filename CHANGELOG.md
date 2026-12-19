@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ao vivo
+- A câmera aparece ao vivo, sem atraso, e só a tinta das unhas é desenhada por cima, no mesmo enquadramento da prévia. Com a mão rápida a tinta pode ficar um quadro atrás da unha (#198)
 - As mensagens de falha deixam de falar em "foto" no ao vivo, como "Não consegui identificar uma unha nesta foto" (#193)
 
 ## 1.0.25 — (versionCode 26) · teste fechado, 19/12/2026

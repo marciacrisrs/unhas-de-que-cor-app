@@ -33,6 +33,7 @@ Matriz Live (além da tabela geral abaixo):
 | L6 | Queda de confiança / recovery | | Sem máscara velha |
 | L7 | Entrada/saída do frame | | Overlay some sem mão |
 | L8 | Troca de mão/orientação | | |
+| L9 | Câmera frontal e traseira: tinta alinhada à unha (desde #198 só a tinta vai por cima da câmera) | | Anotar se a tinta fica deslocada ou atrás da unha |
 
 Não usar o trecho Live para fechar a #67 (FPS). Performance entra só depois desta matriz.
 

@@ -119,7 +119,7 @@ class LiveTryOnViewModelTest {
         val painted = bitmap()
         val snapshot = strongSnapshot(frame)
         every { pipeline.detect(frame, stabilize = true) } returns snapshot
-        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
             bitmap = painted,
             nails = snapshot.nails,
             landmarks = snapshot.landmarks,
@@ -135,6 +135,45 @@ class LiveTryOnViewModelTest {
     }
 
     @Test
+    fun `only the paint layer goes over the camera preview, never the analyzed frame`() {
+        val frame = bitmap()
+        val layer = bitmap()
+        val snapshot = strongSnapshot(frame).copy(ownsWorkingBitmap = false)
+        every { pipeline.detect(frame, stabilize = true) } returns snapshot
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
+            bitmap = layer,
+            nails = snapshot.nails,
+            landmarks = snapshot.landmarks,
+            debugEnabled = false,
+        )
+        val viewModel = viewModel("festa_vermelha")
+
+        viewModel.consumeFrame(frame)
+
+        assertThat(viewModel.uiState.value.overlay).isSameInstanceAs(layer)
+        verify(exactly = 0) { pipeline.recolor(any(), any()) }
+        // O quadro analisado não vai para a tela: a câmera ao vivo aparece por baixo.
+        verify { frame.recycle() }
+        verify(exactly = 0) { layer.recycle() }
+    }
+
+    @Test
+    fun `no paint layer leaves the camera preview clean but keeps the claim`() {
+        val frame = bitmap()
+        val snapshot = strongSnapshot(frame)
+        every { pipeline.detect(frame, stabilize = true) } returns snapshot
+        every { pipeline.recolorLayer(snapshot, any()) } returns null
+        val viewModel = viewModel("festa_vermelha")
+
+        viewModel.consumeFrame(frame)
+
+        assertThat(viewModel.uiState.value.overlay).isNull()
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.FULL_USER)
+        verify(exactly = 0) { pipeline.recolor(any(), any()) }
+        verify { frame.recycle() }
+    }
+
+    @Test
     fun `strong snapshot without full-quality nails is approximate mask paint`() {
         val frame = bitmap()
         val painted = bitmap()
@@ -143,7 +182,7 @@ class LiveTryOnViewModelTest {
             reliability = TryOnReliability.STRONG,
         )
         every { pipeline.detect(frame, stabilize = true) } returns snapshot
-        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
             bitmap = painted,
             nails = snapshot.nails,
             landmarks = snapshot.landmarks,
@@ -167,7 +206,7 @@ class LiveTryOnViewModelTest {
             viewModel.consumeFrame(second)
             snapshot
         }
-        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
             bitmap = first,
             nails = snapshot.nails,
             landmarks = null,
@@ -187,7 +226,7 @@ class LiveTryOnViewModelTest {
         val painted = bitmap()
         val snapshot = strongSnapshot(first)
         every { pipeline.detect(first, stabilize = true) } returns snapshot
-        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
             bitmap = painted,
             nails = snapshot.nails,
             landmarks = snapshot.landmarks,
@@ -210,7 +249,7 @@ class LiveTryOnViewModelTest {
         val first = bitmap()
         val snapshot = strongSnapshot(first)
         every { pipeline.detect(first, stabilize = true) } returns snapshot
-        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+        every { pipeline.recolorLayer(snapshot, any()) } returns NailTryOnResult(
             bitmap = bitmap(),
             nails = snapshot.nails,
             landmarks = snapshot.landmarks,

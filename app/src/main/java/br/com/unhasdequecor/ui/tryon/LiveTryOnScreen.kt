@@ -172,7 +172,7 @@ private fun LiveCameraPane(
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         val overlay = state.overlay
         if (overlay != null && !overlay.isRecycled) {
-            // Quadro analisado já pintado; Crop = mesmo enquadramento da PreviewView (FILL_CENTER).
+            // Só a camada de tinta das unhas; Crop = mesmo enquadramento da PreviewView (FILL_CENTER).
             Image(
                 bitmap = overlay.asImageBitmap(),
                 contentDescription = null,
