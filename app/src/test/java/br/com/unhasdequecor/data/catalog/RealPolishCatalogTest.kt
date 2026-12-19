@@ -18,9 +18,9 @@ class RealPolishCatalogTest {
     }
 
     @Test
-    fun `only the brand with an official color sample has exact tones`() {
+    fun `only brands with an official color sample have exact tones`() {
         val (estimated, official) = RealPolishCatalog.polishes.partition { it.estimated }
-        assertThat(official.map { it.brand }.toSet()).containsExactly("Risqué")
-        assertThat(estimated.map { it.brand }.toSet()).containsExactly("Impala", "Colorama", "Vult", "Avon")
+        assertThat(official.map { it.brand }.toSet()).containsExactly("Risqué", "Vult")
+        assertThat(estimated.map { it.brand }.toSet()).containsExactly("Impala", "Colorama", "Avon")
     }
 }

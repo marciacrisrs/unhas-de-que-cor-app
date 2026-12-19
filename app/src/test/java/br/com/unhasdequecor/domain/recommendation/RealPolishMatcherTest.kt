@@ -46,6 +46,7 @@ class RealPolishMatcherTest {
         assertThat(matcher.closestTo(byId.getValue("nude_rosado"))?.name).isEqualTo("Cosmo & The City")
         assertThat(matcher.closestTo(byId.getValue("preto_glam"))?.name).isEqualTo("Café do Brasil")
         assertThat(matcher.closestTo(byId.getValue("vinho_noite"))?.brand).isEqualTo("Impala")
+        assertThat(matcher.closestTo(byId.getValue("vermelho_cereja"))?.name).isEqualTo("Padrãozinho Para Quem?")
     }
 
     @Test
