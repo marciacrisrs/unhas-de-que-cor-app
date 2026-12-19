@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.UnhasDeQueCor" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.UnhasDeQueCor" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Evita o clarão branco antes do Compose desenhar (no escuro também). -->
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

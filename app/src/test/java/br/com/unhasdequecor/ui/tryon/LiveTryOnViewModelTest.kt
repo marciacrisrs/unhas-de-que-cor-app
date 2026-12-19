@@ -15,7 +15,9 @@ import br.com.unhasdequecor.data.vision.nail.NailTryOnPipeline
 import br.com.unhasdequecor.data.vision.nail.NailTryOnResult
 import br.com.unhasdequecor.data.vision.nail.TryOnPreviewClaim
 import br.com.unhasdequecor.data.vision.nail.TryOnReliability
+import br.com.unhasdequecor.domain.usage.UsageEvent
 import br.com.unhasdequecor.testing.FakeColorCatalogRepository
+import br.com.unhasdequecor.testing.FakeUsageStatsRepository
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
@@ -32,6 +34,28 @@ class LiveTryOnViewModelTest {
         catalog = catalog,
         pipeline = pipeline,
     )
+
+    @Test
+    fun `opening live try-on with a known color is counted`() {
+        val usage = FakeUsageStatsRepository()
+        val known = catalog.getAll().first().id
+        LiveTryOnViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("colorId" to known)),
+            catalog = catalog,
+            pipeline = pipeline,
+            usageStats = usage,
+        )
+        LiveTryOnViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("colorId" to "cor_inexistente")),
+            catalog = catalog,
+            pipeline = pipeline,
+            usageStats = usage,
+        )
+
+        assertThat(usage.events).containsExactly(
+            UsageEvent.LIVE_TRY_ON_OPENED,
+        )
+    }
 
     @Test
     fun `unknown color shows error without starting camera processing`() {
@@ -62,7 +86,7 @@ class LiveTryOnViewModelTest {
         viewModel.consumeFrame(frame)
 
         assertThat(viewModel.uiState.value.overlay).isNull()
-        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
+        assertThat(viewModel.uiState.value.claim).isNotEqualTo(TryOnPreviewClaim.FULL_USER)
         verify { frame.recycle() }
         verify(exactly = 0) { pipeline.recolor(any(), any()) }
     }
@@ -83,7 +107,7 @@ class LiveTryOnViewModelTest {
 
         viewModel.consumeFrame(frame)
 
-        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
+        assertThat(viewModel.uiState.value.claim).isNotEqualTo(TryOnPreviewClaim.FULL_USER)
         assertThat(viewModel.uiState.value.overlay).isNull()
         verify { working.recycle() }
         verify(exactly = 0) { pipeline.recolor(any(), any()) }
@@ -155,6 +179,86 @@ class LiveTryOnViewModelTest {
         verify(exactly = 1) { pipeline.detect(first, stabilize = true) }
         verify(exactly = 0) { pipeline.detect(second, stabilize = true) }
         verify { second.recycle() }
+    }
+
+    @Test
+    fun `short miss after painting hides paint but keeps the claim`() {
+        val first = bitmap()
+        val painted = bitmap()
+        val snapshot = strongSnapshot(first)
+        every { pipeline.detect(first, stabilize = true) } returns snapshot
+        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+            bitmap = painted,
+            nails = snapshot.nails,
+            landmarks = snapshot.landmarks,
+            debugEnabled = false,
+        )
+        val viewModel = viewModel("festa_vermelha")
+        viewModel.consumeFrame(first)
+
+        val blurred = bitmap()
+        every { pipeline.detect(blurred, stabilize = true) } returns null
+        viewModel.consumeFrame(blurred)
+
+        assertThat(viewModel.uiState.value.overlay).isNull()
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.FULL_USER)
+        verify { blurred.recycle() }
+    }
+
+    @Test
+    fun `three misses in a row say the hand was not detected`() {
+        val first = bitmap()
+        val snapshot = strongSnapshot(first)
+        every { pipeline.detect(first, stabilize = true) } returns snapshot
+        every { pipeline.recolor(snapshot, any()) } returns NailTryOnResult(
+            bitmap = bitmap(),
+            nails = snapshot.nails,
+            landmarks = snapshot.landmarks,
+            debugEnabled = false,
+        )
+        val viewModel = viewModel("festa_vermelha")
+        viewModel.consumeFrame(first)
+
+        repeat(2) {
+            val miss = bitmap()
+            every { pipeline.detect(miss, stabilize = true) } returns null
+            viewModel.consumeFrame(miss)
+        }
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.FULL_USER)
+
+        val third = bitmap()
+        every { pipeline.detect(third, stabilize = true) } returns null
+        viewModel.consumeFrame(third)
+
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
+        assertThat(viewModel.uiState.value.overlay).isNull()
+    }
+
+    @Test
+    fun `opening keeps preparing while the hand comes into the frame`() {
+        val viewModel = viewModel("festa_vermelha")
+
+        repeat(5) {
+            val miss = bitmap()
+            every { pipeline.detect(miss, stabilize = true) } returns null
+            viewModel.consumeFrame(miss)
+        }
+
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.LOADING)
+        assertThat(viewModel.uiState.value.overlay).isNull()
+    }
+
+    @Test
+    fun `six misses at opening say the hand was not detected`() {
+        val viewModel = viewModel("festa_vermelha")
+
+        repeat(6) {
+            val miss = bitmap()
+            every { pipeline.detect(miss, stabilize = true) } returns null
+            viewModel.consumeFrame(miss)
+        }
+
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
     }
 
     @Test

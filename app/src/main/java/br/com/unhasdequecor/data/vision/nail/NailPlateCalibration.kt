@@ -35,6 +35,16 @@ object NailPlateCalibration {
     const val CUTICLE_BACK = 0.98f
     const val MID_FORWARD = 0.16f
 
+    /**
+     * Prior de busca da segmentação (Etapa 3 da #114). Nas 6 fotos de `hand_samples` a placa
+     * real vai além do landmark TIP (borda livre) e é mais longa que a placa anatômica, que fica
+     * puxada para a articulação. A ROI do modelo, a escolha do componente e o refinador usam
+     * este prior; o overlay ao vivo continua com a placa anatômica.
+     */
+    const val SEARCH_TIP_SHIFT = 0.40f
+    const val SEARCH_LENGTH_SCALE = 1.20f
+    const val SEARCH_WIDTH_SCALE = 0.90f
+
     data class FingerScale(val widthScale: Float, val lengthScale: Float)
     data class PlateGeometry(
         val centerX: Float, val centerY: Float, val lengthPx: Float, val widthPx: Float,
@@ -144,6 +154,44 @@ object NailPlateCalibration {
         val centerY = axisStartY + dirY * centerT + uy * overshootPx
         val rotation = Math.toDegrees(atan2(dirX.toDouble(), -dirY.toDouble())).toFloat()
         return PlateGeometry(centerX, centerY, lengthPx, widthPx, rotation, axisStartX, axisStartY, tipX, tipY, ux, uy, overshootPx, thumbMode, facing, rawLengthPx)
+    }
+
+    /**
+     * Placa usada para localizar a unha na segmentação. Parte da placa anatômica (o polegar usa
+     * o eixo IP→TIP, como um dedo comum) e, em dedos que não estão de frente para a câmera, a ponta avança
+     * [SEARCH_TIP_SHIFT] do eixo além do TIP e a placa fica [SEARCH_LENGTH_SCALE] vezes mais
+     * longa. Dedos de frente não mudam. Com o refinador de contorno antigo o eixo IP→TIP pintava
+     * pele no polegar; com a máscara do modelo ele encontra mais polegares
+     * (ver docs/nail-segmentation-benchmark.md).
+     * Quem decide se o dedo é usável continua sendo [plateFromPixels].
+     */
+    fun segmentationPlate(
+        finger: Finger,
+        tip: ImageCoordinates.PixelPoint,
+        dip: ImageCoordinates.PixelPoint,
+        pip: ImageCoordinates.PixelPoint,
+        mcp: ImageCoordinates.PixelPoint,
+    ): PlateGeometry {
+        val base = if (finger == Finger.THUMB) {
+            // Polegar: busca como um dedo comum, no eixo IP→TIP prolongado (a ponta do eixo
+            // MCP→TIP ficava longe da unha em polegares de lado e o modelo não achava nada).
+            plateFromPixels(Finger.RING, tip.x, tip.y, dip.x, dip.y, mcp.x, mcp.y, mcp.x, mcp.y)
+        } else {
+            plateFromPixels(finger, tip.x, tip.y, dip.x, dip.y, pip.x, pip.y, mcp.x, mcp.y)
+        }
+        if (base.facing) return base
+        val dirX = tip.x - base.axisStartX
+        val dirY = tip.y - base.axisStartY
+        val axisLength = hypot(dirX.toDouble(), dirY.toDouble()).toFloat()
+        val shift = axisLength * SEARCH_TIP_SHIFT
+        val centerT = centerAlong(base.thumbMode, base.facing)
+        return base.copy(
+            centerX = base.axisStartX + dirX * centerT + base.ux * shift,
+            centerY = base.axisStartY + dirY * centerT + base.uy * shift,
+            lengthPx = base.lengthPx * SEARCH_LENGTH_SCALE,
+            widthPx = base.widthPx * SEARCH_LENGTH_SCALE * SEARCH_WIDTH_SCALE,
+            overshootPx = shift,
+        )
     }
 
     fun almondExtents(plate: PlateGeometry): AlmondExtents {

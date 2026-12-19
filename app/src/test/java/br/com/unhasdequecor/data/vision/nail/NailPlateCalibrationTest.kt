@@ -291,16 +291,19 @@ class NailPlateCalibrationTest {
                 mcpX = mcp.x,
                 mcpY = mcp.y,
             )
+            // The live overlay keeps the anatomical plate; the segmentation ROI uses the
+            // search plate derived from the same calibration.
+            val search = NailPlateCalibration.segmentationPlate(finger, tip, dip, pip, mcp)
             val roi = rois.first { it.finger == finger }
             val anchor = anchors!![index]
             val ax = anchor.centerX * w
             val ay = anchor.centerY * h
             assertThat(abs(ax - plate.centerX)).isLessThan(0.5f)
             assertThat(abs(ay - plate.centerY)).isLessThan(0.5f)
-            assertThat(abs(roi.lengthPx - plate.lengthPx)).isLessThan(0.5f)
-            assertThat(abs(roi.widthPx - plate.widthPx)).isLessThan(0.5f)
-            assertThat(abs(roi.axisFromDip.x - plate.axisStartX)).isLessThan(0.5f)
-            assertThat(abs(roi.axisFromDip.y - plate.axisStartY)).isLessThan(0.5f)
+            assertThat(abs(roi.lengthPx - search.lengthPx)).isLessThan(0.5f)
+            assertThat(abs(roi.widthPx - search.widthPx)).isLessThan(0.5f)
+            assertThat(abs(roi.axisFromDip.x - search.axisStartX)).isLessThan(0.5f)
+            assertThat(abs(roi.axisFromDip.y - search.axisStartY)).isLessThan(0.5f)
         }
     }
 
@@ -349,14 +352,29 @@ class NailPlateCalibrationTest {
     }
 
     @Test
-    fun plateTipOfAlmond_neverPastLandmarkTip() {
+    fun anatomicalAlmondTipAtLandmark_searchRoiReachesFreeEdge() {
         val hand = openHand(800, 1200)
         val roi = NailRoiEstimator().estimate(hand, Finger.INDEX)!!
         val tipLandmark = ImageCoordinates.toPixel(hand.point(Finger.INDEX.tipIndex), 800, 1200)
+        val dip = ImageCoordinates.toPixel(hand.point(Finger.INDEX.dipIndex), 800, 1200)
+        val pip = ImageCoordinates.toPixel(hand.point(Finger.INDEX.pipIndex), 800, 1200)
+        val mcp = ImageCoordinates.toPixel(hand.point(Finger.INDEX.mcpIndex), 800, 1200)
+        val anatomical = NailPlateCalibration.almondExtents(
+            NailPlateCalibration.plateFromPixels(
+                Finger.INDEX, tipLandmark.x, tipLandmark.y, dip.x, dip.y, pip.x, pip.y, mcp.x, mcp.y,
+            ),
+        )
+        assertThat(anatomical.tipX).isWithin(0.001f).of(tipLandmark.x)
+        assertThat(anatomical.tipY).isWithin(0.001f).of(tipLandmark.y)
+
         val almondTip = mid(roi.polygon[0], roi.polygon[5])
         val toAlmond = (almondTip.x - tipLandmark.x) * roi.uxApprox() +
             (almondTip.y - tipLandmark.y) * roi.uyApprox()
-        assertThat(toAlmond).isWithin(0.001f).of(0f)
+        val axis = hypot(
+            (tipLandmark.x - roi.axisFromDip.x).toDouble(),
+            (tipLandmark.y - roi.axisFromDip.y).toDouble(),
+        ).toFloat()
+        assertThat(toAlmond).isWithin(0.01f).of(axis * NailPlateCalibration.SEARCH_TIP_SHIFT)
     }
 
     private fun mid(
@@ -412,5 +430,59 @@ class NailPlateCalibrationTest {
             handedness = Handedness.RIGHT,
             presenceScore = 0.95f,
         )
+    }
+
+    @Test
+    fun segmentationPlate_openFinger_reachesPastTipAndIsLonger() {
+        val tip = ImageCoordinates.PixelPoint(100f, 40f)
+        val dip = ImageCoordinates.PixelPoint(100f, 90f)
+        val pip = ImageCoordinates.PixelPoint(100f, 140f)
+        val mcp = ImageCoordinates.PixelPoint(100f, 200f)
+        val anatomical = NailPlateCalibration.plateFromPixels(
+            Finger.INDEX, tip.x, tip.y, dip.x, dip.y, pip.x, pip.y, mcp.x, mcp.y,
+        )
+        val search = NailPlateCalibration.segmentationPlate(Finger.INDEX, tip, dip, pip, mcp)
+
+        val axis = anatomical.axisStartY - tip.y
+        val searchTipY = NailPlateCalibration.almondExtents(search).tipY
+        assertThat(tip.y - searchTipY).isWithin(0.01f).of(axis * NailPlateCalibration.SEARCH_TIP_SHIFT)
+        assertThat(search.lengthPx).isWithin(0.01f)
+            .of(anatomical.lengthPx * NailPlateCalibration.SEARCH_LENGTH_SCALE)
+        assertThat(search.widthPx).isWithin(0.01f).of(
+            anatomical.widthPx * NailPlateCalibration.SEARCH_LENGTH_SCALE * NailPlateCalibration.SEARCH_WIDTH_SCALE,
+        )
+        assertThat(search.rotationDegrees).isWithin(0.01f).of(anatomical.rotationDegrees)
+    }
+
+    @Test
+    fun segmentationPlate_facingFinger_keepsAnatomicalPlate() {
+        val tip = ImageCoordinates.PixelPoint(400f, 354f)
+        val dip = ImageCoordinates.PixelPoint(400f, 360f)
+        val pip = ImageCoordinates.PixelPoint(400f, 480f)
+        val mcp = ImageCoordinates.PixelPoint(400f, 600f)
+        val anatomical = NailPlateCalibration.plateFromPixels(
+            Finger.MIDDLE, tip.x, tip.y, dip.x, dip.y, pip.x, pip.y, mcp.x, mcp.y,
+        )
+        val search = NailPlateCalibration.segmentationPlate(Finger.MIDDLE, tip, dip, pip, mcp)
+        assertThat(anatomical.facing).isTrue()
+        assertThat(search).isEqualTo(anatomical)
+    }
+
+    @Test
+    fun segmentationPlate_thumb_searchesAlongIpAxisLikeAFinger() {
+        val tip = ImageCoordinates.PixelPoint(80f, 100f)
+        val ip = ImageCoordinates.PixelPoint(120f, 140f)
+        val mcp = ImageCoordinates.PixelPoint(140f, 160f)
+        val search = NailPlateCalibration.segmentationPlate(Finger.THUMB, tip, ip, ip, mcp)
+        val anatomical = NailPlateCalibration.plateFromPixels(
+            Finger.THUMB, tip.x, tip.y, ip.x, ip.y, ip.x, ip.y, mcp.x, mcp.y,
+        )
+        assertThat(search.thumbMode).isFalse()
+        // O eixo de busca começa perto do IP, não no MCP.
+        val startToIp = hypot((search.axisStartX - ip.x).toDouble(), (search.axisStartY - ip.y).toDouble())
+        val startToMcp = hypot((search.axisStartX - mcp.x).toDouble(), (search.axisStartY - mcp.y).toDouble())
+        assertThat(startToIp).isLessThan(startToMcp)
+        assertThat(search.axisStartX).isNotEqualTo(anatomical.axisStartX)
+        assertThat(search.overshootPx).isGreaterThan(0f)
     }
 }

@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -15,8 +18,8 @@ android {
         applicationId = "br.com.unhasdequecor"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 14
-        versionName = "1.0.13"
+        versionCode = 26
+        versionName = "1.0.25"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
@@ -46,6 +49,10 @@ android {
         }
     }
 
+    // `-PandroidTestBuildType=releaseSmoke` roda os testes instrumentados contra
+    // o build com R8 (o CI usa isso no teste de fumaça do detector de mão).
+    testBuildType = (project.findProperty("androidTestBuildType") as String?) ?: "debug"
+
     buildTypes {
         debug {
             enableUnitTestCoverage = true
@@ -66,6 +73,14 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+        }
+        // Só para o CI: mesmo R8 do release, mais as regras que o runner de testes
+        // precisa. Roda o teste de fumaça do detector de mão; nunca é publicado.
+        create("releaseSmoke") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            proguardFile("proguard-smoke.pro")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -170,15 +185,47 @@ dependencies {
 val nailModelAsset = layout.projectDirectory.file("src/main/assets/nail_segmentation_mobilenet_v2.tflite")
 val nailModelUrl = "https://raw.githubusercontent.com/ferrikrisdiantoro/nail-color-studio/main/256_Nail_Segmentation_MobileNetV2.tflite"
 
+// The model is fetched from a third-party branch, not a pinned release. Pin the
+// bytes we validated so a silent upstream change cannot alter segmentation (or
+// ship an unreviewed file) without someone updating this hash on purpose.
+val nailModelSha256 = "6a71d5fbb8706cddb57fb5e6cad06bcb74c15946a0d2470d985ce0ced1420e25"
+
 tasks.register("downloadNailSegmentationModel") {
+    val target = nailModelAsset.asFile
+    val url = nailModelUrl
+    val expected = nailModelSha256
     outputs.file(nailModelAsset)
     doLast {
-        if (!nailModelAsset.asFile.exists()) {
-            nailModelAsset.asFile.parentFile.mkdirs()
-            uri(nailModelUrl).toURL().openStream().use { input ->
-                nailModelAsset.asFile.outputStream().use { output -> input.copyTo(output) }
+        // Local to the action so the configuration cache never has to serialize the script.
+        fun sha256Of(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    digest.update(buffer, 0, read)
+                }
             }
+            return digest.digest().joinToString("") { "%02x".format(it) }
         }
+
+        if (target.exists() && sha256Of(target) == expected) return@doLast
+        target.parentFile.mkdirs()
+        val partial = File(target.parentFile, "${target.name}.part")
+        URI(url).toURL().openStream().use { input ->
+            partial.outputStream().use { output -> input.copyTo(output) }
+        }
+        val actual = sha256Of(partial)
+        if (actual != expected) {
+            partial.delete()
+            throw GradleException(
+                "Nail segmentation model checksum mismatch: expected $expected, got $actual. " +
+                    "Review the new model before updating nailModelSha256.",
+            )
+        }
+        if (target.exists()) target.delete()
+        check(partial.renameTo(target)) { "Could not move ${partial.name} into place" }
     }
 }
 
@@ -240,6 +287,8 @@ val appCoverageIncludes = listOf(
     "**/br/com/unhasdequecor/data/vision/nail/HandPresenceScoring*",
     "**/br/com/unhasdequecor/data/vision/nail/HandLandmarks*",
     "**/br/com/unhasdequecor/data/repository/HistoryRepositoryImpl*",
+    "**/br/com/unhasdequecor/data/repository/UsageStatsRepositoryImpl*",
+    "**/br/com/unhasdequecor/ui/about/AboutViewModel*",
     "**/br/com/unhasdequecor/ui/history/HistoryViewModel*",
     "**/br/com/unhasdequecor/ui/result/ResultViewModel*",
     "**/br/com/unhasdequecor/ui/hand/HandReferenceViewModel*",

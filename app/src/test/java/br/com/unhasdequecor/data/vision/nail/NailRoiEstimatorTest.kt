@@ -2,6 +2,7 @@ package br.com.unhasdequecor.data.vision.nail
 
 import br.com.unhasdequecor.data.vision.HandLandmarks
 import br.com.unhasdequecor.data.vision.Handedness
+import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -50,7 +51,7 @@ class NailRoiEstimatorTest {
     }
 
     @Test
-    fun `thumb uses mcp to tip axis instead of collapsed dip`() {
+    fun `thumb search roi starts near the ip joint, not at the mcp`() {
         val hand = openHand(800, 1200)
         val thumb = estimator.estimate(hand, Finger.THUMB)
         assertThat(thumb).isNotNull()
@@ -58,8 +59,28 @@ class NailRoiEstimatorTest {
         assertThat(thumb.lengthPx).isGreaterThan(20f)
         assertThat(thumb.widthPx).isGreaterThan(14f)
         val mcp = ImageCoordinates.toPixel(hand.point(Finger.THUMB.mcpIndex), 800, 1200)
-        assertThat(thumb.axisFromDip.x).isWithin(0.5f).of(mcp.x)
-        assertThat(thumb.axisFromDip.y).isWithin(0.5f).of(mcp.y)
+        val ip = ImageCoordinates.toPixel(hand.point(Finger.THUMB.dipIndex), 800, 1200)
+        val toIp = ImageCoordinates.distancePx(thumb.axisFromDip, ip)
+        val toMcp = ImageCoordinates.distancePx(thumb.axisFromDip, mcp)
+        assertThat(toIp).isLessThan(toMcp)
+    }
+
+    @Test
+    fun `open finger roi reaches past the tip landmark for the free edge`() {
+        val hand = openHand(800, 1200)
+        val index = estimator.estimate(hand, Finger.INDEX)!!
+        val tip = index.axisToTip
+        val dx = tip.x - index.axisFromDip.x
+        val dy = tip.y - index.axisFromDip.y
+        val axis = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        val ux = dx / axis
+        val uy = dy / axis
+        val almondTipX = (index.polygon[0].x + index.polygon[5].x) * 0.5f
+        val almondTipY = (index.polygon[0].y + index.polygon[5].y) * 0.5f
+        val beyondTip = (almondTipX - tip.x) * ux + (almondTipY - tip.y) * uy
+        assertThat(beyondTip).isWithin(0.5f).of(axis * NailPlateCalibration.SEARCH_TIP_SHIFT)
+        assertThat(almondTipX).isIn(Range.closed(index.bounds.left.toFloat(), index.bounds.right.toFloat()))
+        assertThat(almondTipY).isIn(Range.closed(index.bounds.top.toFloat(), index.bounds.bottom.toFloat()))
     }
 
     @Test

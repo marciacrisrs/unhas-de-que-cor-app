@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,9 +33,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -230,15 +232,28 @@ private fun TryOnPreviewFrame(
                     .padding(12.dp)
                     .fillMaxWidth(0.92f),
             ) {
+                // Aviso discreto: pílula clara sobre a foto, sem cobrir a mão.
+                val isProblem = claim == TryOnPreviewClaim.NOT_DETECTED ||
+                    claim == TryOnPreviewClaim.APPROXIMATE
                 Text(
                     text = statusLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    maxLines = 4,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isProblem) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onPrimary
+                    },
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .clip(SoftSurfaceShape)
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(
+                            if (isProblem) {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                        )
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                         .clearAndSetSemantics { },
                 )
@@ -246,16 +261,18 @@ private fun TryOnPreviewFrame(
                     Spacer(modifier = Modifier.height(6.dp))
                     TextButton(
                         onClick = retryAction,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        shape = SoftSurfaceShape,
+                        modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         colors = ButtonDefaults.textButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            contentColor = MaterialTheme.colorScheme.primary,
                         ),
                     ) {
                         Text(
                             text = TryOnPreviewLabels.RETRY_HINT,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2,
                         )
                     }
                 }
@@ -331,7 +348,11 @@ private fun loadTryOnBaseAssets(
         }
         val noLandmarkReason =
             if (!hasCalibratedMask && snapshot == null) {
-                diagnoseNoLandmarks(decoded)
+                if (pipeline.detectorUnavailable()) {
+                    DetectionFailureReason.DetectorUnavailable
+                } else {
+                    diagnoseNoLandmarks(decoded)
+                }
             } else {
                 null
             }

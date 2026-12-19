@@ -3,7 +3,6 @@ package br.com.unhasdequecor.data.vision.nail
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
-import br.com.unhasdequecor.data.vision.nail.ImageCoordinates.PixelPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
@@ -19,17 +18,19 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Learned nail-plate segmenter followed by a strict pixel-level boundary
- * refiner. MediaPipe/ROI provide localization only; the learned model supplies
- * the nail-plate evidence and the refiner preserves that evidence conservatively.
+ * Learned nail-plate segmenter. MediaPipe/ROI provide localization only; the
+ * learned model supplies the nail-plate shape. The selected model component is
+ * returned as is, fenced by its own convex hull. The previous strict boundary
+ * refiner grew the paint toward the geometric prior (square edge on the skin at
+ * the cuticle, free edge left unpainted) and dropped nails the model found; see
+ * docs/nail-segmentation-benchmark.md.
  */
 @Singleton
 class TfliteNailPlateSegmenter @Inject constructor(
     @ApplicationContext private val context: Context,
-) : NailSegmenter {
+) : NailSegmenter, NailFrameSegmenter {
 
     private val lock = Any()
-    private val boundaryRefiner = NailPlateBoundaryRefiner()
     private var interpreter: Interpreter? = null
 
     override fun segment(image: Bitmap, roi: NailRoi): NailMask? {
@@ -66,27 +67,61 @@ class TfliteNailPlateSegmenter @Inject constructor(
             contextBounds = contextRect,
         )
 
-        val midpoint = PixelPoint(
-            x = (roi.axisFromDip.x + roi.axisToTip.x) * 0.5f,
-            y = (roi.axisFromDip.y + roi.axisToTip.y) * 0.5f,
-        )
-        val cleaned = keepNailComponent(
-            alpha = fullMask,
-            width = contextRect.width(),
-            height = contextRect.height(),
-            seed = midpoint,
-            originX = contextRect.left,
-            originY = contextRect.top,
+        val cleaned = NailComponentSelector.select(
+            field = NailComponentSelector.Field(
+                alpha = fullMask,
+                width = contextRect.width(),
+                height = contextRect.height(),
+                originX = contextRect.left,
+                originY = contextRect.top,
+            ),
+            roi = roi,
         ) ?: return null
 
-        val seedMask = NailMask(
+        val hull = componentHull(cleaned, contextRect.width(), contextRect.height(), contextRect.left, contextRect.top)
+            ?: return null
+        return NailMask(
             width = contextRect.width(),
             height = contextRect.height(),
             alpha = cleaned,
             originX = contextRect.left,
             originY = contextRect.top,
+            boundaryPolygon = hull,
         )
-        return boundaryRefiner.refine(image, roi, seedMask)
+    }
+
+    override fun segmentFrame(image: Bitmap): NailProbabilityField? {
+        if (image.width < MIN_SIZE || image.height < MIN_SIZE) return null
+        var used: Pair<Int, Int>? = null
+        val inference = inferProbability { spec ->
+            val scale = min(
+                spec.inputWidth.toFloat() / image.width,
+                spec.inputHeight.toFloat() / image.height,
+            )
+            val usedWidth = (image.width * scale).roundToInt().coerceIn(1, spec.inputWidth)
+            val usedHeight = (image.height * scale).roundToInt().coerceIn(1, spec.inputHeight)
+            used = usedWidth to usedHeight
+            val scaled = Bitmap.createScaledBitmap(image, usedWidth, usedHeight, true)
+            val scaledPixels = IntArray(usedWidth * usedHeight)
+            scaled.getPixels(scaledPixels, 0, usedWidth, 0, 0, usedWidth, usedHeight)
+            if (scaled !== image) scaled.recycle()
+            // Foto no canto superior esquerdo, resto preto: mesma proporção da foto.
+            val pixels = IntArray(spec.inputWidth * spec.inputHeight)
+            for (y in 0 until usedHeight) {
+                System.arraycopy(scaledPixels, y * usedWidth, pixels, y * spec.inputWidth, usedWidth)
+            }
+            encodePixels(pixels, spec.inputDataType, spec.inputQuantization)
+        } ?: return null
+        val (usedWidth, usedHeight) = used ?: return null
+        return NailProbabilityField(
+            probability = inference.probability,
+            gridWidth = inference.inputWidth,
+            gridHeight = inference.inputHeight,
+            usedWidth = usedWidth,
+            usedHeight = usedHeight,
+            imageWidth = image.width,
+            imageHeight = image.height,
+        )
     }
 
     /**
@@ -96,18 +131,22 @@ class TfliteNailPlateSegmenter @Inject constructor(
      * stay on the same lock. Reading `getOutputTensor` while another thread is
      * inside `run()` is a native crash.
      */
-    private fun inferProbability(inputBitmap: Bitmap): InferenceResult? {
-        val spec: ModelIoSpec
-        synchronized(lock) {
-            spec = snapshotModelIoLocked() ?: return null
-        }
-        val inputBuffer = encodeInput(
+    private fun inferProbability(inputBitmap: Bitmap): InferenceResult? = inferProbability { spec ->
+        encodeInput(
             source = inputBitmap,
             width = spec.inputWidth,
             height = spec.inputHeight,
             dataType = spec.inputDataType,
             quantization = spec.inputQuantization,
         )
+    }
+
+    private fun inferProbability(encode: (ModelIoSpec) -> ByteBuffer): InferenceResult? {
+        val spec: ModelIoSpec
+        synchronized(lock) {
+            spec = snapshotModelIoLocked() ?: return null
+        }
+        val inputBuffer = encode(spec)
         val outputBuffer = ByteBuffer.allocateDirect(spec.outputNumBytes).order(ByteOrder.nativeOrder())
         synchronized(lock) {
             val model = interpreterOrNullLocked() ?: return null
@@ -175,8 +214,16 @@ class TfliteNailPlateSegmenter @Inject constructor(
         val pixels = IntArray(width * height)
         scaled.getPixels(pixels, 0, width, 0, 0, width, height)
         scaled.recycle()
+        return encodePixels(pixels, dataType, quantization)
+    }
+
+    private fun encodePixels(
+        pixels: IntArray,
+        dataType: DataType,
+        quantization: org.tensorflow.lite.Tensor.QuantizationParams,
+    ): ByteBuffer {
         val bytesPerElement = if (dataType == DataType.FLOAT32) 4 else 1
-        val buffer = ByteBuffer.allocateDirect(width * height * CHANNELS * bytesPerElement)
+        val buffer = ByteBuffer.allocateDirect(pixels.size * CHANNELS * bytesPerElement)
             .order(ByteOrder.nativeOrder())
         for (pixel in pixels) {
             val channels = intArrayOf(pixel shr 16 and 0xFF, pixel shr 8 and 0xFF, pixel and 0xFF)
@@ -264,96 +311,6 @@ class TfliteNailPlateSegmenter @Inject constructor(
         )
     }
 
-    private fun keepNailComponent(
-        alpha: ByteArray,
-        width: Int,
-        height: Int,
-        seed: PixelPoint,
-        originX: Int,
-        originY: Int,
-    ): ByteArray? {
-        // Natural nails can produce a weaker model response than painted nails.
-        // Start conservatively, then relax only when the strict mask contains no
-        // component. This keeps painted-nail precision while recovering low-
-        // contrast natural plates instead of reporting a false "no nail".
-        for (threshold in MODEL_THRESHOLDS) {
-            val selected = selectComponent(
-                alpha = alpha,
-                width = width,
-                height = height,
-                seed = seed,
-                originX = originX,
-                originY = originY,
-                threshold = threshold,
-            ) ?: continue
-            if (selected.size >= MIN_COMPONENT_PIXELS) {
-                val result = ByteArray(alpha.size)
-                for (index in selected) result[index] = alpha[index]
-                return result
-            }
-        }
-        return null
-    }
-
-    private fun selectComponent(
-        alpha: ByteArray,
-        width: Int,
-        height: Int,
-        seed: PixelPoint,
-        originX: Int,
-        originY: Int,
-        threshold: Int,
-    ): IntArray? {
-        val binary = BooleanArray(alpha.size) {
-            (alpha[it].toInt() and 0xFF) >= threshold
-        }
-        val seedX = (seed.x - originX).roundToInt().coerceIn(0, width - 1)
-        val seedY = (seed.y - originY).roundToInt().coerceIn(0, height - 1)
-        val seedIndex = seedY * width + seedX
-        val visited = BooleanArray(binary.size)
-        val queue = IntArray(binary.size)
-        var best: IntArray? = null
-        var bestContainsSeed = false
-
-        for (start in binary.indices) {
-            if (!binary[start] || visited[start]) continue
-            var componentHead = 0
-            var componentTail = 0
-            queue[componentTail++] = start
-            visited[start] = true
-            val points = ArrayList<Int>()
-            var containsSeed = false
-            while (componentHead < componentTail) {
-                val current = queue[componentHead++]
-                points += current
-                containsSeed = containsSeed || current == seedIndex
-                val x = current % width
-                val y = current / width
-                for (neighbor in neighbors(x, y, width, height)) {
-                    if (binary[neighbor] && !visited[neighbor]) {
-                        visited[neighbor] = true
-                        queue[componentTail++] = neighbor
-                    }
-                }
-            }
-            if (containsSeed || best == null || (!bestContainsSeed && points.size > best!!.size)) {
-                best = points.toIntArray()
-                bestContainsSeed = containsSeed
-            }
-        }
-        return best
-    }
-
-    private fun neighbors(x: Int, y: Int, width: Int, height: Int): IntArray {
-        val result = IntArray(4)
-        var count = 0
-        if (x > 0) result[count++] = y * width + x - 1
-        if (x + 1 < width) result[count++] = y * width + x + 1
-        if (y > 0) result[count++] = (y - 1) * width + x
-        if (y + 1 < height) result[count++] = (y + 1) * width + x
-        return result.copyOf(count)
-    }
-
     private fun validBounds(bounds: ImageCoordinates.PixelRect, image: Bitmap): Boolean =
         bounds.left >= 0 && bounds.top >= 0 &&
             bounds.right <= image.width && bounds.bottom <= image.height
@@ -368,11 +325,9 @@ class TfliteNailPlateSegmenter @Inject constructor(
     private companion object {
         const val MODEL_ASSET = "nail_segmentation_mobilenet_v2.tflite"
         const val CONTEXT_FACTOR = 1.75f
-        const val INFERENCE_THREADS = 2
+        const val INFERENCE_THREADS = 4
         const val CHANNELS = 3
         const val MIN_SIZE = 12
-        val MODEL_THRESHOLDS = intArrayOf(128, 96, 64)
-        const val MIN_COMPONENT_PIXELS = 12
     }
 }
 
@@ -451,3 +406,55 @@ internal fun softmaxPositiveChannel(values: FloatArray): Float {
 
 private const val MAX_SEGMENT_CHANNELS = 4
 
+/**
+ * Convex hull (image coordinates) of the non-zero pixels of [alpha], using the
+ * outer corners of the leftmost and rightmost pixel of each row. Returns null
+ * when there are fewer than 3 hull points.
+ */
+internal fun componentHull(
+    alpha: ByteArray,
+    width: Int,
+    height: Int,
+    originX: Int,
+    originY: Int,
+): List<ImageCoordinates.PixelPoint>? {
+    val pts = ArrayList<Pair<Float, Float>>()
+    for (y in 0 until height) {
+        var minX = -1
+        var maxX = -1
+        val row = y * width
+        for (x in 0 until width) {
+            if (alpha[row + x].toInt() and 0xFF != 0) {
+                if (minX < 0) minX = x
+                maxX = x
+            }
+        }
+        if (minX < 0) continue
+        val top = (originY + y).toFloat()
+        val bottom = top + 1f
+        val left = (originX + minX).toFloat()
+        val right = (originX + maxX + 1).toFloat()
+        pts += left to top
+        pts += left to bottom
+        pts += right to top
+        pts += right to bottom
+    }
+    if (pts.size < 3) return null
+    val sorted = pts.distinct().sortedWith(compareBy<Pair<Float, Float>>({ it.first }, { it.second }))
+    if (sorted.size < 3) return null
+    fun cross(o: Pair<Float, Float>, a: Pair<Float, Float>, b: Pair<Float, Float>): Float =
+        (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first)
+    val lower = ArrayList<Pair<Float, Float>>()
+    for (p in sorted) {
+        while (lower.size >= 2 && cross(lower[lower.size - 2], lower[lower.size - 1], p) <= 0f) lower.removeAt(lower.size - 1)
+        lower += p
+    }
+    val upper = ArrayList<Pair<Float, Float>>()
+    for (p in sorted.asReversed()) {
+        while (upper.size >= 2 && cross(upper[upper.size - 2], upper[upper.size - 1], p) <= 0f) upper.removeAt(upper.size - 1)
+        upper += p
+    }
+    val hull = lower.dropLast(1) + upper.dropLast(1)
+    if (hull.size < 3) return null
+    return hull.map { ImageCoordinates.PixelPoint(it.first, it.second) }
+}

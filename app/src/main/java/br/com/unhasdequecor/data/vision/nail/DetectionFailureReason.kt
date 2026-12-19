@@ -40,15 +40,25 @@ sealed class DetectionFailureReason {
     /** Mão ok, mas sem unha paintable / landmarks de placa. */
     data object NoNailVisible : DetectionFailureReason() {
         override val userMessage =
-            "Não consegui identificar uma unha nesta foto. Verifique se as unhas estão visíveis."
+            "Não consegui identificar uma unha. Verifique se as unhas estão visíveis."
         override val logCode = "no_nail_visible"
     }
 
     /** Presence rejeitada por clutter / várias mãos (heurística). */
     data object ClutteredScene : DetectionFailureReason() {
         override val userMessage =
-            "Tente tirar apenas a foto da mão. Remova objetos do fundo."
+            "Tente mostrar só a mão. Remova objetos do fundo."
         override val logCode = "cluttered_scene"
+    }
+
+    /**
+     * O detector de mão (MediaPipe) não iniciou ou falhou neste aparelho.
+     * Não é culpa da foto: evita mandar a pessoa trocar de foto à toa.
+     */
+    data object DetectorUnavailable : DetectionFailureReason() {
+        override val userMessage =
+            "Não consegui iniciar a detecção de mão neste aparelho. O problema é do app, não seu."
+        override val logCode = "detector_unavailable"
     }
 
     /** Sem diagnóstico específico. */
@@ -70,6 +80,7 @@ sealed class DetectionFailureReason {
                 BadAngle,
                 NoNailVisible,
                 ClutteredScene,
+                DetectorUnavailable,
                 Generic,
             )
         }

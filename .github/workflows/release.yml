@@ -1,7 +1,8 @@
 name: Release AAB
 
-# Tag v* ou Actions → Release AAB: bump de versão, AAB assinado e publicação na faixa
-# internal da Play (status completed) quando PLAY_SERVICE_ACCOUNT_JSON estiver configurado.
+# Tag v* ou Actions → Release AAB: bump de versão, AAB assinado e publicação na Play
+# (status completed) quando PLAY_SERVICE_ACCOUNT_JSON estiver configurado. A faixa vem do
+# input play_track no dispatch, ou da variable PLAY_TRACK, ou é internal.
 on:
   push:
     tags:
@@ -13,9 +14,16 @@ on:
         type: boolean
         default: true
       skip_play_upload:
-        description: Pular envio para teste interno da Play
+        description: Pular envio para a Play
         type: boolean
         default: false
+      play_track:
+        description: Faixa da Play (internal = teste interno, alpha = teste fechado)
+        type: choice
+        options:
+          - internal
+          - alpha
+        default: internal
 
 concurrency:
   group: release-aab
@@ -23,6 +31,8 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   bundle:
@@ -38,6 +48,8 @@ jobs:
       # completed = publica direto na faixa internal; use draft só se o app ainda estiver
       # "Draft" no Play Console (primeiro upload / listing incompleto).
       PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+      # internal = teste interno; alpha = teste fechado padrão do Play Console.
+      PLAY_TRACK: ${{ inputs.play_track || vars.PLAY_TRACK || 'internal' }}
 
     steps:
       - name: Checkout
@@ -101,7 +113,7 @@ jobs:
         uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4
         with:
           # NDK: strip + empacota native debug symbols (aviso Play / MediaPipe .so).
-          packages: 'tools platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
 
       - name: Write local.properties
         run: echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
@@ -116,10 +128,15 @@ jobs:
 
       - name: Run CI verification
         if: ${{ github.event_name == 'push' || inputs.run_verify }}
-        run: ./gradlew verifyCi --stacktrace --no-configuration-cache
+        run: ./gradlew verifyCi --stacktrace --no-configuration-cache --no-daemon --max-workers=2 --write-locks
 
       - name: Bundle release
-        run: ./gradlew :app:bundleRelease --stacktrace --no-configuration-cache
+        run: ./gradlew :app:bundleRelease --stacktrace --no-configuration-cache --no-daemon --max-workers=2 --write-locks
+
+      - name: Attest release AAB provenance
+        uses: actions/attest-build-provenance@0f67c3f4856b2e3261c31976d6725780e5e4c373 # v4.1.1
+        with:
+          subject-path: app/build/outputs/bundle/release/*.aab
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -169,14 +186,14 @@ jobs:
             git push origin "HEAD:master"
           fi
 
-      - name: Publish to Play internal testing
+      - name: Publish to Play (${{ env.PLAY_TRACK }})
         if: ${{ env.PLAY_SERVICE_ACCOUNT_JSON != '' && (github.event_name != 'workflow_dispatch' || !inputs.skip_play_upload) }}
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: br.com.unhasdequecor
           releaseFiles: app/build/outputs/bundle/release/*.aab
-          tracks: internal
+          tracks: ${{ env.PLAY_TRACK }}
           status: ${{ env.PLAY_RELEASE_STATUS }}
           releaseName: ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }})
           mappingFile: app/build/outputs/mapping/release/mapping.txt

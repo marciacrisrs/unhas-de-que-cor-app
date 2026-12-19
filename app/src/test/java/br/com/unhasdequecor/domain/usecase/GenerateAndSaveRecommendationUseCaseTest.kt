@@ -10,9 +10,11 @@ import br.com.unhasdequecor.domain.model.RecommendationSource
 import br.com.unhasdequecor.domain.model.UserPreferences
 import br.com.unhasdequecor.domain.recommendation.RecommendationEngine
 import br.com.unhasdequecor.domain.time.Clock
+import br.com.unhasdequecor.domain.usage.UsageEvent
 import br.com.unhasdequecor.testing.FakeColorCatalogRepository
 import br.com.unhasdequecor.testing.FakeHistoryRepository
 import br.com.unhasdequecor.testing.FakePreferencesRepository
+import br.com.unhasdequecor.testing.FakeUsageStatsRepository
 import br.com.unhasdequecor.testing.TestColorCatalog
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coEvery
@@ -40,6 +42,27 @@ class GenerateAndSaveRecommendationUseCaseTest {
         historyRepository = history,
         preferencesRepository = preferences,
     )
+
+    @Test
+    fun `new recommendation is counted but idempotent retry is not`() = runTest {
+        val usage = FakeUsageStatsRepository()
+        val counting = GenerateAndSaveRecommendationUseCase(
+            recommendByContext = RecommendByContextUseCase(catalog, history, engine),
+            recommendForMe = RecommendForMeUseCase(catalog, history, preferences, engine),
+            restoreRecommendation = RestoreRecommendationUseCase(catalog, history, engine),
+            saveRecommendation = SaveRecommendationUseCase(history, clock),
+            historyRepository = history,
+            preferencesRepository = preferences,
+            usageStats = usage,
+        )
+
+        counting(source = RecommendationSource.FOR_ME, idempotencyKey = "k1")
+        counting(source = RecommendationSource.FOR_ME, idempotencyKey = "k1")
+
+        assertThat(usage.events).containsExactly(
+            UsageEvent.RECOMMENDATION_SHOWN,
+        )
+    }
 
     @Test
     fun `context recommendation is saved and favorite hydrated`() = runTest {

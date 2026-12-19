@@ -157,6 +157,8 @@ Posso reutilizar?
 
 # Testes
 
+TDD é obrigatório: Red → Green → Refactor, como está em `AGENTS.md` e `CONTRIBUTING.md`. O teste que falha vem antes do código de produção. Em correção de bug, primeiro o teste de regressão que reproduz o bug.
+
 Todo código novo deve possuir testes.
 
 Sempre testar:

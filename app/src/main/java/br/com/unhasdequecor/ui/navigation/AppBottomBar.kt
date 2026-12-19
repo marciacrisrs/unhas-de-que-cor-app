@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
@@ -33,7 +33,7 @@ fun AppBottomBar(
 ) {
     Box {
         NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
         ) {
             mainDestinations.forEachIndexed { index, destination ->
@@ -98,11 +98,11 @@ fun AppBottomBar(
                 .offset(y = (-18).dp)
                 .semantics { contentDescription = "Escolher minha cor" },
             shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.secondary,
-            contentColor = MaterialTheme.colorScheme.onSecondary,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             elevation = FloatingActionButtonDefaults.elevation(6.dp),
         ) {
-            Icon(Icons.Filled.AutoAwesome, contentDescription = null)
+            Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
         }
     }
 }

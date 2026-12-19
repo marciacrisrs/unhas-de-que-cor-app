@@ -117,30 +117,34 @@ class NailTryOnPipelineStillFixtureTest {
         )
     }
 
+    // Each finger gets its own, non-overlapping 60x80 window: three fingers on
+    // the same pixels would be one plate, which the pipeline paints only once.
     private fun fixtureRois(): List<NailRoi> =
         listOf(
-            sampleRoi(Finger.INDEX),
-            sampleRoi(Finger.MIDDLE),
-            sampleRoi(Finger.RING),
+            sampleRoi(Finger.INDEX, left = 0, top = 0),
+            sampleRoi(Finger.MIDDLE, left = 60, top = 0),
+            sampleRoi(Finger.RING, left = 30, top = 80),
         )
 
-    private fun sampleRoi(finger: Finger): NailRoi =
-        NailRoi(
+    private fun sampleRoi(finger: Finger, left: Int, top: Int): NailRoi {
+        fun at(x: Float, y: Float) = PixelPoint(left + x, top + y)
+        return NailRoi(
             finger = finger,
-            bounds = PixelRect(left = 30, top = 30, right = 90, bottom = 110),
+            bounds = PixelRect(left = left, top = top, right = left + 60, bottom = top + 80),
             polygon = listOf(
-                PixelPoint(60f, 35f),
-                PixelPoint(78f, 55f),
-                PixelPoint(75f, 95f),
-                PixelPoint(45f, 95f),
-                PixelPoint(42f, 55f),
-                PixelPoint(60f, 35f),
+                at(30f, 5f),
+                at(48f, 25f),
+                at(45f, 65f),
+                at(15f, 65f),
+                at(12f, 25f),
+                at(30f, 5f),
             ),
-            axisFromDip = PixelPoint(60f, 95f),
-            axisToTip = PixelPoint(60f, 35f),
+            axisFromDip = at(30f, 65f),
+            axisToTip = at(30f, 5f),
             lengthPx = 60f,
             widthPx = 36f,
             rotationDegrees = 0f,
             geometricConfidence = 0.90f,
         )
+    }
 }

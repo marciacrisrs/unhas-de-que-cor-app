@@ -4,7 +4,10 @@ import br.com.unhasdequecor.domain.model.ColorRecommendation
 import br.com.unhasdequecor.domain.model.RecommendationContext
 import br.com.unhasdequecor.domain.model.RecommendationSource
 import br.com.unhasdequecor.domain.repository.HistoryRepository
+import br.com.unhasdequecor.domain.repository.NoOpUsageStatsRepository
 import br.com.unhasdequecor.domain.repository.PreferencesRepository
+import br.com.unhasdequecor.domain.repository.UsageStatsRepository
+import br.com.unhasdequecor.domain.usage.UsageEvent
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
@@ -26,6 +29,7 @@ class GenerateAndSaveRecommendationUseCase @Inject constructor(
     private val saveRecommendation: SaveRecommendationUseCase,
     private val historyRepository: HistoryRepository,
     private val preferencesRepository: PreferencesRepository,
+    private val usageStats: UsageStatsRepository = NoOpUsageStatsRepository,
 ) {
     suspend operator fun invoke(
         source: RecommendationSource,
@@ -52,6 +56,7 @@ class GenerateAndSaveRecommendationUseCase @Inject constructor(
             recommendation = recommendation,
             idempotencyKey = idempotencyKey,
         )
+        usageStats.record(UsageEvent.RECOMMENDATION_SHOWN)
         return GeneratedRecommendation(
             recommendation = recommendation,
             isFavorite = isFavorite,

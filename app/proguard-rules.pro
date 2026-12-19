@@ -31,3 +31,9 @@
 -dontwarn com.google.mediapipe.**
 -keep class com.google.common.flogger.** { *; }
 -dontwarn com.google.common.flogger.**
+
+# MediaPipe monta as opções do grafo com protobuf-lite, que acha os campos por
+# reflexão (ex.: typeUrl_ em com.google.protobuf.Any). Sem isto o R8 renomeia
+# os campos e o HandLandmarker falha só no release ("Mão não detectada" sempre).
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.protobuf.**

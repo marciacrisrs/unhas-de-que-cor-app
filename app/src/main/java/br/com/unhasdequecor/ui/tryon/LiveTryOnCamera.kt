@@ -1,9 +1,11 @@
 package br.com.unhasdequecor.ui.tryon
 
 /**
- * Escolha da lente do Live Try-On: frente quando existir, senão traseira.
- * Sem isso, [androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA] derruba
- * o app em tablets/emuladores só com câmera traseira.
+ * Escolha da lente do Live Try-On.
+ *
+ * Abre na traseira: a pessoa segura o celular com uma mão e filma a outra, como
+ * na foto. A frontal fica a um toque (botão de trocar câmera). Cai para a lente
+ * que existir, porque forçar uma lente ausente derruba o app em tablets e emuladores.
  */
 internal enum class LiveTryOnLens {
     FRONT,
@@ -11,10 +13,23 @@ internal enum class LiveTryOnLens {
 }
 
 internal object LiveTryOnCamera {
-    fun lens(hasFront: Boolean, hasBack: Boolean): LiveTryOnLens? = when {
-        hasFront -> LiveTryOnLens.FRONT
+    fun lens(
+        hasFront: Boolean,
+        hasBack: Boolean,
+        preferred: LiveTryOnLens = LiveTryOnLens.BACK,
+    ): LiveTryOnLens? = when {
+        preferred == LiveTryOnLens.BACK && hasBack -> LiveTryOnLens.BACK
+        preferred == LiveTryOnLens.FRONT && hasFront -> LiveTryOnLens.FRONT
         hasBack -> LiveTryOnLens.BACK
+        hasFront -> LiveTryOnLens.FRONT
         else -> null
+    }
+
+    fun canSwitch(hasFront: Boolean, hasBack: Boolean): Boolean = hasFront && hasBack
+
+    fun other(lens: LiveTryOnLens): LiveTryOnLens = when (lens) {
+        LiveTryOnLens.FRONT -> LiveTryOnLens.BACK
+        LiveTryOnLens.BACK -> LiveTryOnLens.FRONT
     }
 
     fun shouldMirror(lens: LiveTryOnLens): Boolean = lens == LiveTryOnLens.FRONT

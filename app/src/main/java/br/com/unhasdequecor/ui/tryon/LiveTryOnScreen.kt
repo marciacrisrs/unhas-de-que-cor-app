@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.util.Size
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,6 +14,9 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,10 +40,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -135,11 +142,28 @@ private fun LiveCameraPane(
     val statusText = TryOnPreviewLabels.status(state.claim, state.failureReason)
     val frameDescription = TryOnPreviewLabels.contentDescription(state.colorName, state.claim, state.failureReason)
 
-    DisposableEffect(lifecycleOwner) {
-        val session = LiveCameraSession(context, lifecycleOwner, previewView, executor, onFrame, onCameraError)
+    var preferredLens by rememberSaveable { mutableStateOf(LiveTryOnLens.BACK) }
+    var activeLens by remember { mutableStateOf<LiveTryOnLens?>(null) }
+    var canSwitch by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner, preferredLens) {
+        val session = LiveCameraSession(
+            context = context,
+            lifecycleOwner = lifecycleOwner,
+            previewView = previewView,
+            executor = executor,
+            preferredLens = preferredLens,
+            onFrame = onFrame,
+            onCameraError = onCameraError,
+            onLensBound = { lens, switchable ->
+                activeLens = lens
+                canSwitch = switchable
+            },
+        )
         session.start()
         onDispose { session.release() }
     }
+    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
 
     Box(modifier = Modifier.fillMaxSize().semantics {
         contentDescription = frameDescription
@@ -148,7 +172,14 @@ private fun LiveCameraPane(
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         val overlay = state.overlay
         if (overlay != null && !overlay.isRecycled) {
-            Image(bitmap = overlay.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+            // Quadro analisado já pintado; Crop = mesmo enquadramento da PreviewView (FILL_CENTER).
+            Image(
+                bitmap = overlay.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
         if (state.showDebug) {
             NailDebugOverlay(
@@ -163,6 +194,19 @@ private fun LiveCameraPane(
             modifier = Modifier.align(Alignment.TopStart).padding(4.dp).background(Color.Black.copy(alpha = CHROME_CHIP_ALPHA), MaterialTheme.shapes.medium),
         ) {
             Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = Color.White)
+        }
+        val current = activeLens
+        if (canSwitch && current != null) {
+            IconButton(
+                onClick = { preferredLens = LiveTryOnCamera.other(current) },
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color.Black.copy(alpha = CHROME_CHIP_ALPHA), MaterialTheme.shapes.medium),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Cameraswitch,
+                    contentDescription = if (current == LiveTryOnLens.BACK) "Usar câmera frontal" else "Usar câmera traseira",
+                    tint = Color.White,
+                )
+            }
         }
         Column(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp).background(Color.Black.copy(alpha = CHROME_CHIP_ALPHA), MaterialTheme.shapes.medium).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -180,8 +224,10 @@ private class LiveCameraSession(
     private val lifecycleOwner: LifecycleOwner,
     private val previewView: PreviewView,
     private val executor: ExecutorService,
+    private val preferredLens: LiveTryOnLens,
     private val onFrame: (Bitmap) -> Unit,
     private val onCameraError: () -> Unit,
+    private val onLensBound: (LiveTryOnLens, Boolean) -> Unit,
 ) {
     private val mainExecutor = ContextCompat.getMainExecutor(context)
     private val providerFuture = ProcessCameraProvider.getInstance(context)
@@ -192,7 +238,6 @@ private class LiveCameraSession(
     fun release() {
         disposed = true
         if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
-        executor.shutdown()
     }
 
     private fun onProviderReady() {
@@ -200,18 +245,35 @@ private class LiveCameraSession(
         val provider = runCatching { providerFuture.get() }.getOrNull()
         if (disposed) return
         if (provider == null) { onCameraError(); return }
-        val lens = LiveTryOnCamera.lens(hasFront = hasLens(provider, CameraSelector.DEFAULT_FRONT_CAMERA), hasBack = hasLens(provider, CameraSelector.DEFAULT_BACK_CAMERA))
+        val hasFront = hasLens(provider, CameraSelector.DEFAULT_FRONT_CAMERA)
+        val hasBack = hasLens(provider, CameraSelector.DEFAULT_BACK_CAMERA)
+        val lens = LiveTryOnCamera.lens(hasFront = hasFront, hasBack = hasBack, preferred = preferredLens)
         if (lens == null) { onCameraError(); return }
-        bindUseCases(provider, lens)
+        if (bindUseCases(provider, lens)) onLensBound(lens, LiveTryOnCamera.canSwitch(hasFront, hasBack))
     }
 
-    private fun bindUseCases(provider: ProcessCameraProvider, lens: LiveTryOnLens) {
+    private fun bindUseCases(provider: ProcessCameraProvider, lens: LiveTryOnLens): Boolean {
         val cameraSelector = when (lens) {
             LiveTryOnLens.FRONT -> CameraSelector.DEFAULT_FRONT_CAMERA
             LiveTryOnLens.BACK -> CameraSelector.DEFAULT_BACK_CAMERA
         }
-        val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+        // Prévia e análise no mesmo formato (4:3): o quadro pintado cobre a prévia sem
+        // deslocar. A análise vai a ~960x720 porque é ela que aparece na tela quando há tinta.
+        val sameAspect = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .build()
+        val analysisResolution = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .setResolutionStrategy(
+                ResolutionStrategy(Size(960, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER),
+            )
+            .build()
+        val preview = Preview.Builder()
+            .setResolutionSelector(sameAspect)
+            .build()
+            .also { it.surfaceProvider = previewView.surfaceProvider }
         val analysis = ImageAnalysis.Builder()
+            .setResolutionSelector(analysisResolution)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .build()
@@ -223,6 +285,7 @@ private class LiveCameraSession(
             provider.bindToLifecycle(lifecycleOwner, cameraSelector, preview, analysis)
         }
         if (bound.isFailure && !disposed) onCameraError()
+        return bound.isSuccess && !disposed
     }
 
     private fun hasLens(provider: ProcessCameraProvider, selector: CameraSelector): Boolean = runCatching { provider.hasCamera(selector) }.getOrDefault(false)

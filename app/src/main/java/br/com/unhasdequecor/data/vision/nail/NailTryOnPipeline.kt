@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import br.com.unhasdequecor.data.vision.HandLandmarkProcessor
 import br.com.unhasdequecor.data.vision.HandLandmarks
+import br.com.unhasdequecor.data.vision.OrientedHandLandmarks
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,11 +36,15 @@ class NailTryOnPipeline @Inject constructor(
     private val colorApplier: NailColorApplier,
     private val tracker: NailTracker,
     private val pipelineMetrics: TryOnPipelineMetrics = TryOnPipelineMetrics(),
+    private val frameSegmenter: NailFrameSegmenter = NailFrameSegmenter.NONE,
 ) {
     @Volatile
     var debugEnabled: Boolean = false
 
     fun resetTracking() = tracker.reset()
+
+    /** `true` quando o detector de mão falhou (não é “foto sem mão”). */
+    fun detectorUnavailable(): Boolean = landmarkProcessor.detectorFailure != null
 
     fun metricsSnapshot(): TryOnPipelineMetricsSnapshot = pipelineMetrics.snapshot()
 
@@ -63,14 +68,27 @@ class NailTryOnPipeline @Inject constructor(
         if (!stabilize) tracker.reset()
 
         val mediaPipeStartNs = System.nanoTime()
-        val oriented = landmarkProcessor.detectLandmarksWithOrientationFallback(image)
+        // Ao vivo o quadro já chega na orientação certa e um novo vem logo em seguida:
+        // uma passada só do MediaPipe, no modo vídeo (segue a mão entre quadros). As
+        // variantes (girar, espelhar, clarear) rodavam o detector até 10+ vezes por quadro
+        // quando a mão não estava perfeita, e era isso que deixava o ao vivo lento. Na foto
+        // a busca completa continua.
+        val oriented = if (stabilize) {
+            landmarkProcessor.detectLandmarksInVideo(image)?.let { OrientedHandLandmarks(bitmap = image, landmarks = it) }
+        } else {
+            landmarkProcessor.detectLandmarksWithOrientationFallback(image)
+        }
         val mediaPipeMs = elapsedMs(mediaPipeStartNs)
         if (oriented == null) {
             recordMetrics(MetricsRecordInput(
                 frameStartNs = frameStartNs,
                 mediaPipeMs = mediaPipeMs,
                 stabilized = stabilize,
-                failureReason = DetectionFailureReason.Generic,
+                failureReason = if (detectorUnavailable()) {
+                    DetectionFailureReason.DetectorUnavailable
+                } else {
+                    DetectionFailureReason.Generic
+                },
             ))
             return null
         }
@@ -93,11 +111,17 @@ class NailTryOnPipeline @Inject constructor(
         }
 
         val segmentationStartNs = System.nanoTime()
-        val segmented = segmentPaintableNails(working, landmarks)
+        val byFinger = segmentPaintableNails(working, landmarks, live = stabilize)
+        // Na foto, unha que a janela do dedo perdeu ainda pode ser achada no quadro inteiro.
+        // Ao vivo fica de fora: uma passada a mais do modelo por quadro pesaria.
+        val segmented = if (stabilize) byFinger else withWholeFrameRecovery(working, landmarks, byFinger)
         val segmentationMs = elapsedMs(segmentationStartNs)
 
         val trackingStartNs = System.nanoTime()
-        val rawNails = if (stabilize) tracker.stabilize(segmented.nails) else segmented.nails
+        // Ao vivo a tela mostra o próprio quadro analisado com a tinta: a máscara tem de ser
+        // a deste quadro. O rastreador misturava a posição da unha com a do quadro anterior
+        // e a tinta ficava para trás quando a mão se mexia.
+        val rawNails = segmented.nails
         val trackingMs = elapsedMs(trackingStartNs)
         val nails = DetectionConfidenceFloor.filterPaintable(rawNails)
         val diagnostics = segmented.diagnostics.map { diagnostic ->
@@ -216,7 +240,7 @@ class NailTryOnPipeline @Inject constructor(
         val hadRois: Boolean,
     )
 
-    private fun segmentPaintableNails(working: Bitmap, landmarks: HandLandmarks): SegmentedNails {
+    private fun segmentPaintableNails(working: Bitmap, landmarks: HandLandmarks, live: Boolean): SegmentedNails {
         val estimation = roiEstimator.estimateAllWithDiagnostics(landmarks)
         val rois = estimation.rois
         var droppedByRoi = estimation.rejected.size
@@ -255,9 +279,9 @@ class NailTryOnPipeline @Inject constructor(
             }
 
             val rawFill = rawMask.filledRatio()
-            val mask = NailPlateMaskBoundaryGuard.clamp(rawMask, roi)
+            val mask = NailPlateMaskBoundaryGuard.clamp(NailMaskConcavityFill.fill(rawMask, roi), roi)
             val guardedFill = mask.filledRatio()
-            if (guardedFill < MIN_POST_GUARD_FILL) {
+            if (guardedFill < MIN_POST_GUARD_FILL || (live && spreadPastPlate(mask, roi))) {
                 droppedByGuard += 1
                 diagnostics += NailMaskDiagnostics.rejectedBoundaryGuard(roi, rawFill, guardedFill)
                 return@mapNotNull null
@@ -277,17 +301,39 @@ class NailTryOnPipeline @Inject constructor(
                 mask = mask,
                 confidence = confidence,
             )
-            diagnostics += NailMaskDiagnostics.from(nail)
             nail
         }
+        val resolution = NailMaskConflictResolver.resolve(detected)
+        droppedBySegmentation += resolution.dropped.size
+        diagnostics += resolution.dropped.map { NailMaskDiagnostics.rejectedSharedPlate(it.roi) }
+        diagnostics += resolution.kept.map { NailMaskDiagnostics.from(it) }
         return SegmentedNails(
-            nails = detected,
+            nails = resolution.kept,
             diagnostics = diagnostics,
             droppedByRoi = droppedByRoi,
             droppedByNail = droppedByNail,
             droppedBySegmentation = droppedBySegmentation,
             droppedByGuard = droppedByGuard,
             hadRois = rois.isNotEmpty(),
+        )
+    }
+
+    private fun withWholeFrameRecovery(
+        working: Bitmap,
+        landmarks: HandLandmarks,
+        segmented: SegmentedNails,
+    ): SegmentedNails {
+        if (segmented.nails.size >= WholeFrameNailRecovery.MAX_NAILS) return segmented
+        val recovered = runCatching {
+            val field = frameSegmenter.segmentFrame(working) ?: return segmented
+            WholeFrameNailRecovery.recover(field, segmented.nails, landmarks)
+        }.getOrDefault(emptyList())
+        if (recovered.isEmpty()) return segmented
+        val fingers = recovered.map { it.finger }.toSet()
+        return segmented.copy(
+            nails = segmented.nails + recovered,
+            diagnostics = segmented.diagnostics.filterNot { it.finger in fingers } +
+                recovered.map { NailMaskDiagnostics.from(it) },
         )
     }
 
@@ -352,6 +398,29 @@ class NailTryOnPipeline @Inject constructor(
         return NailTryOnResult(maskPaint ?: working, snapshot.nails, snapshot.landmarks, debugEnabled, snapshot.diagnostics)
     }
 
+    /**
+     * Só a tinta, em camada transparente do tamanho do quadro, para o ao vivo desenhar
+     * por cima da prévia da câmera. Sem unha pintável (ou em depuração) devolve `null`.
+     */
+    fun recolorLayer(snapshot: NailDetectionSnapshot, polishColor: Color): NailTryOnResult? {
+        if (snapshot.reliability == TryOnReliability.REJECTED || debugEnabled) return null
+        if (DetectionConfidenceFloor.countPaintable(snapshot.nails) == 0) return null
+        val layer = colorApplier.applyLayer(snapshot.workingBitmap, snapshot.nails, polishColor) ?: return null
+        return NailTryOnResult(layer, snapshot.nails, snapshot.landmarks, debugEnabled, snapshot.diagnostics)
+    }
+
+    /**
+     * Ao vivo, com a mão perto e borrada, o modelo espalha a máscara pela ponta do dedo.
+     * Uma unha com mais de [LIVE_MAX_PLATE_COVERAGE] × a placa estimada fica sem tinta
+     * neste quadro. O polegar já é limitado pela faixa do dedo no [NailPlateMaskBoundaryGuard].
+     * Na foto a unha comprida pode passar da placa estimada, então a regra não vale lá.
+     */
+    private fun spreadPastPlate(mask: NailMask, roi: NailRoi): Boolean {
+        if (roi.finger == Finger.THUMB) return false
+        val plateArea = (roi.lengthPx * roi.widthPx).coerceAtLeast(1f)
+        return mask.width * mask.height * mask.filledRatio() > plateArea * LIVE_MAX_PLATE_COVERAGE
+    }
+
     private fun segmentationConfidence(mask: NailMask, roi: NailRoi): Float {
         val filled = mask.filledRatio()
         val plateArea = (roi.lengthPx * roi.widthPx).coerceAtLeast(1f)
@@ -379,6 +448,7 @@ class NailTryOnPipeline @Inject constructor(
         const val SCORE_MID = 0.75f
         const val SCORE_LOW = 0.50f
         const val MIN_POST_GUARD_FILL = 0.02f
+        const val LIVE_MAX_PLATE_COVERAGE = 1.5f
         const val NANOS_PER_MILLISECOND = 1_000_000f
         val COVERAGE_GOOD = 0.25f..1.4f
         val COVERAGE_OK = 0.14f..1.6f

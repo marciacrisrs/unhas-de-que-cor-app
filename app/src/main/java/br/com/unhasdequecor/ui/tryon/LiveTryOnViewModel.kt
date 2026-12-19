@@ -16,6 +16,9 @@ import br.com.unhasdequecor.data.vision.nail.NailTryOnPipeline
 import br.com.unhasdequecor.data.vision.nail.TryOnPreviewClaim
 import br.com.unhasdequecor.data.vision.nail.TryOnReliability
 import br.com.unhasdequecor.domain.repository.ColorCatalogRepository
+import br.com.unhasdequecor.domain.repository.NoOpUsageStatsRepository
+import br.com.unhasdequecor.domain.repository.UsageStatsRepository
+import br.com.unhasdequecor.domain.usage.UsageEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,12 +45,14 @@ class LiveTryOnViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     catalog: ColorCatalogRepository,
     private val pipeline: NailTryOnPipeline,
+    private val usageStats: UsageStatsRepository = NoOpUsageStatsRepository,
 ) : ViewModel() {
     private val processing = AtomicBoolean(false)
     private val sessionClosed = AtomicBoolean(false)
     private val sessionReleased = AtomicBoolean(false)
     private var displayedOverlay: Bitmap? = null
     private var retiringOverlay: Bitmap? = null
+    private var missedFrames = 0
     private val _uiState = MutableStateFlow(LiveTryOnUiState())
     val uiState: StateFlow<LiveTryOnUiState> = _uiState.asStateFlow()
 
@@ -63,6 +68,7 @@ class LiveTryOnViewModel @Inject constructor(
                 polishColor = Color(color.hex),
                 showDebug = pipeline.debugEnabled,
             )
+            usageStats.track(UsageEvent.LIVE_TRY_ON_OPENED)
         }
     }
 
@@ -111,6 +117,28 @@ class LiveTryOnViewModel @Inject constructor(
     private fun interpret(frame: Bitmap) {
         val snapshot = pipeline.detect(frame, stabilize = true)
         if (snapshot == null || snapshot.reliability == TryOnReliability.REJECTED) {
+            missedFrames++
+            // Ao abrir, a mão ainda está entrando no quadro: fica em "Preparando prévia" por
+            // mais quadros antes de dizer "mão não detectada", para não parecer defeito.
+            val tolerated = if (_uiState.value.claim == TryOnPreviewClaim.LOADING) {
+                MISSES_BEFORE_NOT_DETECTED_AT_OPENING
+            } else {
+                MISSES_BEFORE_NOT_DETECTED
+            }
+            if (missedFrames < tolerated) {
+                // Falha curta (mão borrada no movimento): tira a tinta, para não ficar mancha
+                // fora da unha, mas não diz "mão não detectada" por um quadro perdido.
+                publish(
+                    overlay = null,
+                    claim = _uiState.value.claim,
+                    reason = _uiState.value.failureReason,
+                    nails = emptyList(),
+                    diagnostics = snapshot?.diagnostics.orEmpty(),
+                    landmarks = null,
+                )
+                releaseUnused(frame, snapshot, null)
+                return
+            }
             publish(
                 overlay = null,
                 claim = TryOnPreviewClaim.NOT_DETECTED,
@@ -124,6 +152,7 @@ class LiveTryOnViewModel @Inject constructor(
         }
         val preview = decision(snapshot)
         if (!preview.showOverlay) {
+            missedFrames = 0
             publish(
                 overlay = null,
                 claim = preview.claim,
@@ -135,13 +164,16 @@ class LiveTryOnViewModel @Inject constructor(
             releaseUnused(frame, snapshot, null)
             return
         }
+        missedFrames = 0
+        // Vai para a tela o próprio quadro analisado já pintado, não só a tinta sobre a
+        // prévia: a prévia anda na frente da análise e, com a mão em movimento, a tinta
+        // ficava boiando fora das unhas. Assim a tinta é sempre do mesmo quadro que aparece.
         val result = pipeline.recolor(snapshot, _uiState.value.polishColor)
-        val painted = decision(snapshot)
-        val overlay = result.bitmap.takeIf { painted.showOverlay }
+        val overlay = result.bitmap.takeIf { DetectionConfidenceFloor.countPaintable(result.nails) > 0 }
         publish(
             overlay = overlay,
-            claim = painted.claim,
-            reason = painted.reason,
+            claim = preview.claim,
+            reason = preview.reason,
             nails = result.nails,
             diagnostics = result.diagnostics,
             landmarks = result.landmarks,
@@ -196,6 +228,12 @@ class LiveTryOnViewModel @Inject constructor(
 
     private companion object {
         const val COLOR_ID_KEY = "colorId"
+
+        /** Quadros seguidos sem mão antes de avisar "mão não detectada". */
+        const val MISSES_BEFORE_NOT_DETECTED = 3
+
+        /** Mesmo aviso logo ao abrir, enquanto a mão entra no quadro (cerca de 1 s). */
+        const val MISSES_BEFORE_NOT_DETECTED_AT_OPENING = 6
         const val CAMERA_UNAVAILABLE_MESSAGE = "Não foi possível abrir a câmera para o try-on ao vivo."
     }
 }
