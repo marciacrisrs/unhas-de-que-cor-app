@@ -118,7 +118,14 @@ class LiveTryOnViewModel @Inject constructor(
         val snapshot = pipeline.detect(frame, stabilize = true)
         if (snapshot == null || snapshot.reliability == TryOnReliability.REJECTED) {
             missedFrames++
-            if (missedFrames < MISSES_BEFORE_NOT_DETECTED && _uiState.value.claim != TryOnPreviewClaim.LOADING) {
+            // Ao abrir, a mão ainda está entrando no quadro: fica em "Preparando prévia" por
+            // mais quadros antes de dizer "mão não detectada", para não parecer defeito.
+            val tolerated = if (_uiState.value.claim == TryOnPreviewClaim.LOADING) {
+                MISSES_BEFORE_NOT_DETECTED_AT_OPENING
+            } else {
+                MISSES_BEFORE_NOT_DETECTED
+            }
+            if (missedFrames < tolerated) {
                 // Falha curta (mão borrada no movimento): tira a tinta, para não ficar mancha
                 // fora da unha, mas não diz "mão não detectada" por um quadro perdido.
                 publish(
@@ -224,6 +231,9 @@ class LiveTryOnViewModel @Inject constructor(
 
         /** Quadros seguidos sem mão antes de avisar "mão não detectada". */
         const val MISSES_BEFORE_NOT_DETECTED = 3
+
+        /** Mesmo aviso logo ao abrir, enquanto a mão entra no quadro (cerca de 1 s). */
+        const val MISSES_BEFORE_NOT_DETECTED_AT_OPENING = 6
         const val CAMERA_UNAVAILABLE_MESSAGE = "Não foi possível abrir a câmera para o try-on ao vivo."
     }
 }
