@@ -234,6 +234,38 @@ class NailTryOnPipelineTest {
         assertThat(snapshot.nails.map { it.finger }).containsExactly(Finger.MIDDLE)
     }
 
+    private fun middleNailWithHole(image: Bitmap): NailRoi {
+        val roi = sampleRoi(geometricConfidence = 0.9f)
+        val hull = listOf(PixelPoint(90f, 40f), PixelPoint(110f, 40f), PixelPoint(110f, 80f), PixelPoint(90f, 80f))
+        val holed = NailMask(
+            width = 20,
+            height = 40,
+            alpha = ByteArray(20 * 40) { index ->
+                val x = index % 20
+                val y = index / 20
+                if (x in 7..12 && y in 17..22) 0 else 255.toByte()
+            },
+            originX = 90,
+            originY = 40,
+            boundaryPolygon = hull,
+        )
+        every { segmenter.segment(image, roi) } returns holed
+        return roi
+    }
+
+    @Test
+    fun `photo paints the hole the model left in the middle of a nail`() {
+        val image = handImage()
+        every {
+            landmarkProcessor.detectLandmarksWithOrientationFallback(image)
+        } returns OrientedHandLandmarks(bitmap = image, landmarks = openHand)
+        every { roiEstimator.estimateAll(openHand) } returns listOf(middleNailWithHole(image))
+
+        val snapshot = checkNotNull(pipeline.detect(image, stabilize = false))
+
+        assertThat(snapshot.nails.single().mask.coverageAt(10, 20)).isEqualTo(255)
+    }
+
     @Test
     fun `detect then recolor avoids second landmark pass`() {
         val image = mockk<Bitmap>(relaxed = true) {
