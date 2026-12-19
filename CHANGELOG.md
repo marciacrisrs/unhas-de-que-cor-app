@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Sobre o app
+- Nova seção "Créditos de terceiros" com o modelo de unhas (nail-color-studio, de Ferri Krisdiantoro), MediaPipe, TensorFlow Lite e as fontes; o repositório ganha `THIRD_PARTY_NOTICES.md` (#195)
+
 ### Documentação
 - Primeira comparação do modelo YOLOv8 de unhas com o atual, só em teste: melhor nas fotos públicas, mas espalha mais na pele das amostras do app e a licença do YOLOv8 (AGPL-3.0) ainda precisa ser resolvida; nada muda no app (`docs/nail-segmentation-candidate.md`)
 

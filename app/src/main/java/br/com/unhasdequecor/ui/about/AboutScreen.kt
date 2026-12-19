@@ -166,6 +166,12 @@ fun AboutScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+            AboutSection(
+                title = "Créditos de terceiros",
+                body = ThirdPartyNotices.asPlainText(),
+            )
+
             Spacer(modifier = Modifier.height(32.dp))
             Text(
                 text = "Feito com carinho para te ajudar a escolher a cor do dia.",
