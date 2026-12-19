@@ -10,11 +10,13 @@ package br.com.unhasdequecor.data.vision.nail
  *
  * Fica como está quando o contorno passa de [MAX_HULL_PLATE_COVERAGE] × a placa estimada
  * (a máscara já se espalhou pela pele) ou quando a máscara cobre menos de [MIN_SOLIDITY]
- * do contorno (são pedaços separados, não uma unha com falhas).
+ * do contorno (são pedaços separados, não uma unha com falhas). O polegar fica de fora.
  */
 internal object NailMaskConcavityFill {
 
     fun fill(mask: NailMask, roi: NailRoi): NailMask {
+        // Polegar de lado: o contorno pega a pele de cima da unha, e preencher junta as duas.
+        if (roi.finger == Finger.THUMB) return mask
         val hull = mask.boundaryPolygon ?: return mask
         if (hull.size < MIN_POLYGON_POINTS) return mask
         val local = hull.map {

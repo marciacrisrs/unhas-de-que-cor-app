@@ -10,8 +10,8 @@ class NailMaskConcavityFillTest {
     private val size = 20
     private val square = listOf(PixelPoint(4f, 4f), PixelPoint(16f, 4f), PixelPoint(16f, 16f), PixelPoint(4f, 16f))
 
-    private fun roi(plateSide: Float) = NailRoi(
-        finger = Finger.PINKY,
+    private fun roi(plateSide: Float, finger: Finger = Finger.PINKY) = NailRoi(
+        finger = finger,
         bounds = PixelRect(4, 4, 16, 16),
         polygon = square,
         axisFromDip = PixelPoint(10f, 16f),
@@ -71,6 +71,14 @@ class NailMaskConcavityFillTest {
         val pieces = mask({ x, y -> x in 4..15 && (y in 4..5 || y in 14..15) })
 
         assertThat(NailMaskConcavityFill.fill(pieces, roi(plateSide = 12f))).isSameInstanceAs(pieces)
+    }
+
+    @Test
+    fun `leaves the thumb alone`() {
+        val holed = mask({ x, y -> inSquare(x, y) && !(x in 8..11 && y in 8..11) })
+
+        assertThat(NailMaskConcavityFill.fill(holed, roi(plateSide = 12f, finger = Finger.THUMB)))
+            .isSameInstanceAs(holed)
     }
 
     @Test
