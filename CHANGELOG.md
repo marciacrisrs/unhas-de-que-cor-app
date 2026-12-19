@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Documentação
+- Primeira comparação do modelo YOLOv8 de unhas com o atual, só em teste: melhor nas fotos públicas, mas espalha mais na pele das amostras do app e a licença do YOLOv8 (AGPL-3.0) ainda precisa ser resolvida; nada muda no app (`docs/nail-segmentation-candidate.md`)
+
 ### Ao vivo
 - As mensagens de falha deixam de falar em "foto" no ao vivo, como "Não consegui identificar uma unha nesta foto" (#193)
 
