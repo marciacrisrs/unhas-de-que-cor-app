@@ -86,7 +86,7 @@ class LiveTryOnViewModelTest {
         viewModel.consumeFrame(frame)
 
         assertThat(viewModel.uiState.value.overlay).isNull()
-        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
+        assertThat(viewModel.uiState.value.claim).isNotEqualTo(TryOnPreviewClaim.FULL_USER)
         verify { frame.recycle() }
         verify(exactly = 0) { pipeline.recolor(any(), any()) }
     }
@@ -107,7 +107,7 @@ class LiveTryOnViewModelTest {
 
         viewModel.consumeFrame(frame)
 
-        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
+        assertThat(viewModel.uiState.value.claim).isNotEqualTo(TryOnPreviewClaim.FULL_USER)
         assertThat(viewModel.uiState.value.overlay).isNull()
         verify { working.recycle() }
         verify(exactly = 0) { pipeline.recolor(any(), any()) }
@@ -232,6 +232,33 @@ class LiveTryOnViewModelTest {
 
         assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
         assertThat(viewModel.uiState.value.overlay).isNull()
+    }
+
+    @Test
+    fun `opening keeps preparing while the hand comes into the frame`() {
+        val viewModel = viewModel("festa_vermelha")
+
+        repeat(5) {
+            val miss = bitmap()
+            every { pipeline.detect(miss, stabilize = true) } returns null
+            viewModel.consumeFrame(miss)
+        }
+
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.LOADING)
+        assertThat(viewModel.uiState.value.overlay).isNull()
+    }
+
+    @Test
+    fun `six misses at opening say the hand was not detected`() {
+        val viewModel = viewModel("festa_vermelha")
+
+        repeat(6) {
+            val miss = bitmap()
+            every { pipeline.detect(miss, stabilize = true) } returns null
+            viewModel.consumeFrame(miss)
+        }
+
+        assertThat(viewModel.uiState.value.claim).isEqualTo(TryOnPreviewClaim.NOT_DETECTED)
     }
 
     @Test

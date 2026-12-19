@@ -111,7 +111,7 @@ class NailTryOnPipeline @Inject constructor(
         }
 
         val segmentationStartNs = System.nanoTime()
-        val byFinger = segmentPaintableNails(working, landmarks)
+        val byFinger = segmentPaintableNails(working, landmarks, live = stabilize)
         // Na foto, unha que a janela do dedo perdeu ainda pode ser achada no quadro inteiro.
         // Ao vivo fica de fora: uma passada a mais do modelo por quadro pesaria.
         val segmented = if (stabilize) byFinger else withWholeFrameRecovery(working, landmarks, byFinger)
@@ -240,7 +240,7 @@ class NailTryOnPipeline @Inject constructor(
         val hadRois: Boolean,
     )
 
-    private fun segmentPaintableNails(working: Bitmap, landmarks: HandLandmarks): SegmentedNails {
+    private fun segmentPaintableNails(working: Bitmap, landmarks: HandLandmarks, live: Boolean): SegmentedNails {
         val estimation = roiEstimator.estimateAllWithDiagnostics(landmarks)
         val rois = estimation.rois
         var droppedByRoi = estimation.rejected.size
@@ -281,7 +281,7 @@ class NailTryOnPipeline @Inject constructor(
             val rawFill = rawMask.filledRatio()
             val mask = NailPlateMaskBoundaryGuard.clamp(rawMask, roi)
             val guardedFill = mask.filledRatio()
-            if (guardedFill < MIN_POST_GUARD_FILL) {
+            if (guardedFill < MIN_POST_GUARD_FILL || (live && spreadPastPlate(mask, roi))) {
                 droppedByGuard += 1
                 diagnostics += NailMaskDiagnostics.rejectedBoundaryGuard(roi, rawFill, guardedFill)
                 return@mapNotNull null
@@ -409,6 +409,18 @@ class NailTryOnPipeline @Inject constructor(
         return NailTryOnResult(layer, snapshot.nails, snapshot.landmarks, debugEnabled, snapshot.diagnostics)
     }
 
+    /**
+     * Ao vivo, com a mão perto e borrada, o modelo espalha a máscara pela ponta do dedo.
+     * Uma unha com mais de [LIVE_MAX_PLATE_COVERAGE] × a placa estimada fica sem tinta
+     * neste quadro. O polegar já é limitado pela faixa do dedo no [NailPlateMaskBoundaryGuard].
+     * Na foto a unha comprida pode passar da placa estimada, então a regra não vale lá.
+     */
+    private fun spreadPastPlate(mask: NailMask, roi: NailRoi): Boolean {
+        if (roi.finger == Finger.THUMB) return false
+        val plateArea = (roi.lengthPx * roi.widthPx).coerceAtLeast(1f)
+        return mask.width * mask.height * mask.filledRatio() > plateArea * LIVE_MAX_PLATE_COVERAGE
+    }
+
     private fun segmentationConfidence(mask: NailMask, roi: NailRoi): Float {
         val filled = mask.filledRatio()
         val plateArea = (roi.lengthPx * roi.widthPx).coerceAtLeast(1f)
@@ -436,6 +448,7 @@ class NailTryOnPipeline @Inject constructor(
         const val SCORE_MID = 0.75f
         const val SCORE_LOW = 0.50f
         const val MIN_POST_GUARD_FILL = 0.02f
+        const val LIVE_MAX_PLATE_COVERAGE = 1.5f
         const val NANOS_PER_MILLISECOND = 1_000_000f
         val COVERAGE_GOOD = 0.25f..1.4f
         val COVERAGE_OK = 0.14f..1.6f

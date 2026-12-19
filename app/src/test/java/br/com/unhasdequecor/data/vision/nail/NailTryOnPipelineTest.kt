@@ -171,6 +171,69 @@ class NailTryOnPipelineTest {
         verify(exactly = 0) { frameSegmenter.segmentFrame(any()) }
     }
 
+    /** Dedo médio com placa de 20 × 40 e máscara do modelo de 40 × 40 (2 × a placa), como na mão perto e borrada. */
+    private fun oversizedMiddleNail(image: Bitmap): NailRoi {
+        val roi = NailRoi(
+            finger = Finger.MIDDLE,
+            bounds = PixelRect(left = 90, top = 40, right = 110, bottom = 80),
+            polygon = listOf(
+                PixelPoint(90f, 40f),
+                PixelPoint(110f, 40f),
+                PixelPoint(110f, 80f),
+                PixelPoint(90f, 80f),
+            ),
+            axisFromDip = PixelPoint(100f, 70f),
+            axisToTip = PixelPoint(100f, 45f),
+            lengthPx = 40f,
+            widthPx = 20f,
+            rotationDegrees = 0f,
+            geometricConfidence = 0.9f,
+        )
+        val hull = listOf(PixelPoint(80f, 40f), PixelPoint(120f, 40f), PixelPoint(120f, 80f), PixelPoint(80f, 80f))
+        val blob = NailMask(
+            width = 40,
+            height = 40,
+            alpha = ByteArray(40 * 40) { 255.toByte() },
+            originX = 80,
+            originY = 40,
+            boundaryPolygon = hull,
+        )
+        every { segmenter.segment(image, roi) } returns blob
+        return roi
+    }
+
+    private fun handImage(): Bitmap = mockk(relaxed = true) {
+        every { width } returns 200
+        every { height } returns 300
+        every { isRecycled } returns false
+    }
+
+    private val openHand = HandLandmarks(points = List(21) { NormPoint(0.5f, 0.5f) }, imageWidth = 200, imageHeight = 300)
+
+    @Test
+    fun `live drops a blurred mask twice the size of the nail plate`() {
+        val image = handImage()
+        every { landmarkProcessor.detectLandmarksInVideo(image) } returns openHand
+        every { roiEstimator.estimateAll(openHand) } returns listOf(oversizedMiddleNail(image))
+
+        val snapshot = checkNotNull(pipeline.detect(image, stabilize = true))
+
+        assertThat(snapshot.nails).isEmpty()
+    }
+
+    @Test
+    fun `photo keeps a mask twice the size of the nail plate`() {
+        val image = handImage()
+        every {
+            landmarkProcessor.detectLandmarksWithOrientationFallback(image)
+        } returns OrientedHandLandmarks(bitmap = image, landmarks = openHand)
+        every { roiEstimator.estimateAll(openHand) } returns listOf(oversizedMiddleNail(image))
+
+        val snapshot = checkNotNull(pipeline.detect(image, stabilize = false))
+
+        assertThat(snapshot.nails.map { it.finger }).containsExactly(Finger.MIDDLE)
+    }
+
     @Test
     fun `detect then recolor avoids second landmark pass`() {
         val image = mockk<Bitmap>(relaxed = true) {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Ao vivo
+- Ao abrir, os primeiros quadros sem mão mantêm "Preparando prévia"; "Mão não detectada" só aparece no 6º quadro seguido sem mão (#187)
+- Mão perto e borrada: unha com máscara maior que 1,5 × a placa estimada fica sem tinta naquele quadro, no lugar de uma mancha na ponta do dedo; na foto nada muda (#187)
+
 ### Documentação
 - Volta a regra de TDD (Red → Green → Refactor) em `AGENTS.md` e `CONTRIBUTING.md`, apagada sem querer no squash do #124; o guia `.github/copilot-instructions.md` aponta para ela
 
