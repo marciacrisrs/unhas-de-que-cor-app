@@ -165,18 +165,18 @@ class LiveTryOnViewModel @Inject constructor(
             return
         }
         missedFrames = 0
-        // Vai para a tela o próprio quadro analisado já pintado, não só a tinta sobre a
-        // prévia: a prévia anda na frente da análise e, com a mão em movimento, a tinta
-        // ficava boiando fora das unhas. Assim a tinta é sempre do mesmo quadro que aparece.
-        val result = pipeline.recolor(snapshot, _uiState.value.polishColor)
-        val overlay = result.bitmap.takeIf { DetectionConfidenceFloor.countPaintable(result.nails) > 0 }
+        // A câmera ao vivo aparece por baixo (PreviewView) e só a camada de tinta das unhas
+        // vai por cima, no mesmo enquadramento 4:3 e Crop da prévia. O quadro analisado não
+        // vai para a tela. Com a mão rápida a tinta pode ficar um quadro atrás da unha.
+        val layer = pipeline.recolorLayer(snapshot, _uiState.value.polishColor)
+        val overlay = layer?.bitmap
         publish(
             overlay = overlay,
             claim = preview.claim,
             reason = preview.reason,
-            nails = result.nails,
-            diagnostics = result.diagnostics,
-            landmarks = result.landmarks,
+            nails = layer?.nails ?: snapshot.nails,
+            diagnostics = layer?.diagnostics ?: snapshot.diagnostics,
+            landmarks = layer?.landmarks ?: snapshot.landmarks,
         )
         releaseUnused(frame, snapshot, overlay)
     }
