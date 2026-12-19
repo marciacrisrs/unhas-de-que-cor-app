@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Qualidade
+- Benchmark de segmentação por categoria de mão, com a pior primeiro, e meta de curto prazo de no máximo 5% da tinta fora da unha (#194)
+
 ### Sobre o app
 - Nova seção "Créditos de terceiros" com o modelo de unhas (nail-color-studio, de Ferri Krisdiantoro), MediaPipe, TensorFlow Lite e as fontes; o repositório ganha `THIRD_PARTY_NOTICES.md` (#195)
 
