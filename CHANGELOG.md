@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Foto e ao vivo
+- Buracos e "mordidas" que o modelo deixava dentro da unha passam a ser pintados, dentro do próprio contorno da máscara; não pinta fora dele nem junta pedaços separados (#189)
+
+## 1.0.23 — (versionCode 24) · teste fechado, 19/12/2026
+
 ### Ao vivo
 - Ao abrir, os primeiros quadros sem mão mantêm "Preparando prévia"; "Mão não detectada" só aparece no 6º quadro seguido sem mão (#187)
 - Mão perto e borrada: unha com máscara maior que 1,5 × a placa estimada fica sem tinta naquele quadro, no lugar de uma mancha na ponta do dedo; na foto nada muda (#187)

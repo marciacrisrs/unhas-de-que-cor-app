@@ -279,7 +279,7 @@ class NailTryOnPipeline @Inject constructor(
             }
 
             val rawFill = rawMask.filledRatio()
-            val mask = NailPlateMaskBoundaryGuard.clamp(rawMask, roi)
+            val mask = NailPlateMaskBoundaryGuard.clamp(NailMaskConcavityFill.fill(rawMask, roi), roi)
             val guardedFill = mask.filledRatio()
             if (guardedFill < MIN_POST_GUARD_FILL || (live && spreadPastPlate(mask, roi))) {
                 droppedByGuard += 1

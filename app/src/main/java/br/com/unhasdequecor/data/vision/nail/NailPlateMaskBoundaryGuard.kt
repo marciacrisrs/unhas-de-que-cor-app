@@ -95,7 +95,7 @@ object NailPlateMaskBoundaryGuard {
         }
     }
 
-    private fun pointInPolygon(
+    internal fun pointInPolygon(
         x: Float,
         y: Float,
         polygon: List<ImageCoordinates.PixelPoint>,
