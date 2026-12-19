@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.24 — (versionCode 25) · teste fechado, 19/12/2026
+
 ### Foto e ao vivo
 - O polegar fica fora do preenchimento de buracos do #189: visto de lado, ele juntava a pele de cima à unha (#191)
 
