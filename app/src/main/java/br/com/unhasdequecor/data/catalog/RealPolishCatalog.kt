@@ -10,10 +10,13 @@ import br.com.unhasdequecor.domain.model.RealPolish
  * glitter (Livre Pra Brilhar) e a base Couve Kale. Algumas coleções são de edição limitada e podem sair
  * de linha: confira antes de usar em divulgação ou parceria.
  *
- * Impala, Colorama, Vult e Avon não publicam o tom das cores. Para essas, entram as cores mais vendidas
- * (lista em catalogo/esmaltes-mais-vendidos.md, 15/12/2026) com o tom tirado da foto do frasco nas
- * vitrines da Drogarias Pacheco e da Avon, marcadas com estimated = true. Ficaram de fora transparentes,
- * cromados, glitter e as cores sem foto à venda.
+ * Vult: tom da amostra de cor de cada esmalte na Beleza na Web, loja do mesmo grupo da marca, lida em
+ * 19/12/2026. Nos perolados a amostra inclui o brilho, então o tom é a média da amostra.
+ *
+ * Impala, Colorama e Avon não publicam o tom das cores, e não achamos amostra de cor delas (19/12/2026).
+ * Para essas, entram as cores mais vendidas (lista em catalogo/esmaltes-mais-vendidos.md, 15/12/2026) com
+ * o tom tirado da foto do frasco nas vitrines da Drogarias Pacheco e da Avon, marcadas com
+ * estimated = true. Ficaram de fora transparentes, cromados, glitter e as cores sem foto à venda.
  */
 object RealPolishCatalog {
     private const val RISQUE = "Risqué"
@@ -115,11 +118,11 @@ object RealPolishCatalog {
         RealPolish(id = "colorama_40_graus", brand = COLORAMA, name = "40 Graus", hex = 0xFFE84223, collection = null, estimated = true),
         RealPolish(id = "colorama_chic_barbie", brand = COLORAMA, name = "Chic Barbie", hex = 0xFFDF9C9A, collection = null, estimated = true),
         RealPolish(id = "colorama_areia", brand = COLORAMA, name = "Areia", hex = 0xFFE5CFC8, collection = null, estimated = true),
-        RealPolish(id = "vult_morango", brand = VULT, name = "Morango", hex = 0xFFFBB7C7, collection = "Fruit-Tella", estimated = true),
-        RealPolish(id = "vult_caramelo", brand = VULT, name = "Caramelo", hex = 0xFFE59865, collection = "Fruit-Tella", estimated = true),
-        RealPolish(id = "vult_nosso_momento", brand = VULT, name = "Nosso Momento", hex = 0xFF8E2A17, collection = "Amour", estimated = true),
-        RealPolish(id = "vult_ato_de_carinho", brand = VULT, name = "Ato de Carinho", hex = 0xFFC7512D, collection = "Amour", estimated = true),
-        RealPolish(id = "vult_elogiar", brand = VULT, name = "Elogiar", hex = 0xFFD42B3E, collection = "Amour", estimated = true),
+        RealPolish(id = "vult_morango", brand = VULT, name = "Rosa Morango", hex = 0xFFFDB5C6, collection = "Fruit-Tella"),
+        RealPolish(id = "vult_caramelo", brand = VULT, name = "Caramelo", hex = 0xFFD1763C, collection = "Fruit-Tella"),
+        RealPolish(id = "vult_nosso_momento", brand = VULT, name = "Nosso Momento", hex = 0xFFC97358, collection = "Amour"),
+        RealPolish(id = "vult_ato_de_carinho", brand = VULT, name = "Ato de Carinho", hex = 0xFFE09580, collection = "Amour"),
+        RealPolish(id = "vult_elogiar", brand = VULT, name = "Elogiar", hex = 0xFFD53E55, collection = "Amour"),
         RealPolish(id = "avon_cafe_do_brasil", brand = AVON, name = "Café do Brasil", hex = 0xFF261A1A, collection = "Ultra Color", estimated = true),
         RealPolish(id = "avon_vermelho_desejo", brand = AVON, name = "Vermelho Desejo", hex = 0xFF9E0F2A, collection = "Ultra Color", estimated = true),
         RealPolish(id = "avon_chic_nude", brand = AVON, name = "Chic Nude", hex = 0xFFB57168, collection = "Ultra Color", estimated = true),

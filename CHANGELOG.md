@@ -9,6 +9,9 @@
 ### Documentação
 - Volta a regra de TDD (Red → Green → Refactor) em `AGENTS.md` e `CONTRIBUTING.md`, apagada sem querer no squash do #124; o guia `.github/copilot-instructions.md` aponta para ela
 
+### Resultado
+- As 5 cores da Vult passam a usar a amostra de cor da marca (Beleza na Web, 19/12/2026) e deixam de ser estimadas; "Morango" virou "Rosa Morango", o nome na loja. Com o tom certo, o Elogiar (rosa) deixa de ser sugerido para o Vermelho Cereja, que passa a mostrar Risqué "Padrãozinho Para Quem?". Impala, Colorama e Avon continuam estimadas: não achamos amostra de cor dessas marcas
+
 ## 1.0.22 — (versionCode 23) · teste fechado, 19/12/2026
 
 ### Ao vivo
