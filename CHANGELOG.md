@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Qualidade
+- Benchmark de segmentação por categoria de mão, com a pior primeiro, e meta de curto prazo de no máximo 5% da tinta fora da unha (#194)
+
 ### Foto e ao vivo
 - O polegar fica fora do preenchimento de buracos do #189: visto de lado, ele juntava a pele de cima à unha (#191)
 

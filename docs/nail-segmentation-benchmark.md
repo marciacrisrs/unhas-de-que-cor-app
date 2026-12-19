@@ -149,3 +149,32 @@ Causas encontradas:
 | Recall | 0,719 | 0,743 | 0,808 |
 
 O polegar IP→TIP custa precisão: em 3 fotos de polegar de lado a cor passa da unha para a pele do dedo, e em algumas o gabarito da base não marca o polegar, o que conta como erro mesmo quando a cor está na unha. Mesmo assim a tinta fora da unha cai de ~38% para ~13%.
+
+## Por categoria (19/dez/2026, master da 1.0.25)
+
+A média geral esconde categorias piores. `NailSegmentationBenchmark.byCategory` agrupa os resultados e põe primeiro a categoria com mais tinta fora da unha. Meta de curto prazo: no máximo 5% da tinta fora da unha em cada categoria (`SHORT_TERM_MAX_OUTSIDE_RATIO`). A meta de longo prazo (2%) continua em `NailSegmentationScore`.
+
+Medido com o código Kotlin do pacote `data/vision/nail` numa JVM (harness fora do repositório), nas 58 fotos (52 públicas de unhas curtas mais as 6 de `hand_samples`) em 7 condições geradas a partir de cada foto. Só entram fotos com gabarito em que o app pintou alguma unha.
+
+| Condição | Fotos | IoU | Fora da unha |
+|---|---:|---:|---:|
+| jpeg forte | 48 | 0,56 | 26,7% |
+| escura | 48 | 0,61 | 24,6% |
+| estourada | 39 | 0,60 | 21,7% |
+| pequena (480 px) | 47 | 0,64 | 19,8% |
+| girada | 46 | 0,67 | 17,6% |
+| luz quente | 43 | 0,68 | 15,2% |
+| normal | 46 | 0,69 | 14,8% |
+
+Nenhuma condição está na meta de 5%. O erro vem quase todo das fotos públicas de unhas curtas e de perto.
+
+Tom de pele, só nas 4 fotos de `hand_samples` que têm máscara em `assets/hand_nail_masks` (uma foto por tom, então serve de alerta e não de média):
+
+| Foto | Normal: IoU / fora | Escura: IoU / fora | JPEG forte: IoU / fora |
+|---|---|---|---|
+| clara, vermelho | 0,85 / 3,5% | 0,85 / 3,0% | 0,86 / 4,2% |
+| média, rosa | 0,88 / 1,7% | 0,90 / 1,8% | 0,84 / 3,9% |
+| morena clara, coral | 0,92 / 0,6% | 0,91 / 2,6% | 0,88 / 5,9% |
+| retinta, vinho | 0,89 / 1,6% | 0,65 / 1,1% | 0,85 / 1,3% |
+
+Na foto escura, a pele retinta perde cobertura (IoU 0,89 → 0,65) sem pintar mais pele. `morena_nude` e `retinta_polegar` não têm máscara, e as fotos públicas não dizem o tom de pele: medir por tom de pele de verdade pede mais fotos marcadas à mão.
