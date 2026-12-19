@@ -105,3 +105,7 @@ Para atualizar o baseline do Detekt após dívida conhecida:
 | Visual | Cor precisa ser vista, não só descrita |
 | Divertido | “Escolha por mim” faz parte da personalidade |
 | Sem julgamento | Não existe escolha errada |
+
+## Créditos de terceiros
+
+Modelo de unhas, MediaPipe, TensorFlow Lite e fontes: autores e licenças em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) e na tela "Sobre o app".

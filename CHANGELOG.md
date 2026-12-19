@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Sobre o app
+- Nova seção "Créditos de terceiros" com o modelo de unhas (nail-color-studio, de Ferri Krisdiantoro), MediaPipe, TensorFlow Lite e as fontes; o repositório ganha `THIRD_PARTY_NOTICES.md` (#195)
+
 ### Foto e ao vivo
 - O polegar fica fora do preenchimento de buracos do #189: visto de lado, ele juntava a pele de cima à unha (#191)
 
