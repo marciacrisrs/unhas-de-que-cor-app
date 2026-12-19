@@ -15,8 +15,8 @@ O app recomenda cores considerando ocasião, humor e estilo — ou escolhe por v
 - Tela inicial, escolha por contexto / por mim, preferências de estilo
 - Motor de recomendação + tela de resultado com **try-on em foto real** (MediaPipe + máscara)
 - Cadastro de **minha mão** (câmera/galeria) ou amostras curadas
-- Try-on em foto real **e ao vivo** (câmera frontal, a partir do Resultado)
-- Histórico e favoritos locais (Room + DataStore), schema exportado e migrações
+- Try-on em foto real **e ao vivo** (câmera traseira, com botão para trocar, a partir do Resultado)
+- "Parecido com": o esmalte real mais próximo da cor, num catálogo de 100 cores de Risqué, Impala, Colorama, Vult e Avon
 - Histórico e favoritos locais (Room + DataStore), schema exportado e migrações
 - Result idempotente (SavedStateHandle + `idempotencyKey`); Histórico/Favoritos restauram sem novo save
 - Release com R8/minify + checklist Play (`docs/release.md`, `docs/play-listing.md`)
@@ -34,6 +34,10 @@ Paleta (contraste em pontos estratégicos):
 | Identidade | `#400113` | Texto forte / marca |
 
 Princípios de UI: cards grandes e arredondados, muito respiro no `#FCF1EE`, prévia try-on na recomendação (foto, sem ilustração vetorial). Tipografia: **Playfair Display** (títulos) + **Poppins** (UI). Guia: [`docs/visual-guide.md`](docs/visual-guide.md).
+
+## Como contribuir
+
+TDD é obrigatório (Red → Green → Refactor). Regras em [`CONTRIBUTING.md`](CONTRIBUTING.md) e [`AGENTS.md`](AGENTS.md); guia para agentes em [`.github/copilot-instructions.md`](.github/copilot-instructions.md).
 
 ## Stack
 
