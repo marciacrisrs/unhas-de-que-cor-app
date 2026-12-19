@@ -5,6 +5,7 @@
 ### Resultado
 - Abaixo do nome da cor, "Parecido com: Risqué Duna": o esmalte real mais próximo, do catálogo de 61 cores da Risqué (tom aproximado, tirado do simulador do site da marca). Nada aparece quando nenhum esmalte é parecido o bastante
 - O "Parecido com" também sugere 39 cores mais vendidas de Impala (16), Colorama (15), Vult (5) e Avon (3). Essas marcas não publicam o tom, então ele foi estimado pela foto do frasco na loja, e o app só sugere quando a cor é bem próxima (ΔE até 8, contra 13 das cores com tom oficial)
+- As 5 cores da Vult passam a usar a amostra de cor da marca (Beleza na Web, 19/12/2026) e deixam de ser estimadas; "Morango" virou "Rosa Morango", o nome na loja. Com o tom certo, o Elogiar (rosa) deixa de ser sugerido para o Vermelho Cereja, que passa a mostrar Risqué "Padrãozinho Para Quem?". Impala, Colorama e Avon continuam estimadas: não achamos amostra de cor dessas marcas
 
 ### Try-on / unha humana
 - Calibração da placa não extrapola a tip landmark; a ponta do esmalte termina no limite observado da unha
