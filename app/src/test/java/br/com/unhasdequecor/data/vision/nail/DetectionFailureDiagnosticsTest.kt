@@ -119,6 +119,15 @@ class DetectionFailureDiagnosticsTest {
     }
 
     @Test
+    fun userMessages_shownInLiveMode_doNotTalkAboutAPhoto() {
+        // O ao vivo mostra estes motivos sobre a câmera; "Generic" é trocado pela dica de luz.
+        val shownLive = DetectionFailureReason.all.filter { it != DetectionFailureReason.Generic }
+        for (reason in shownLive) {
+            assertThat(reason.userMessage.lowercase()).doesNotContain("foto")
+        }
+    }
+
+    @Test
     fun userMessages_areFriendlyAndDistinct() {
         val messages = DetectionFailureReason.all.map { it.userMessage }.toSet()
         assertThat(messages).hasSize(DetectionFailureReason.all.size)

@@ -5,6 +5,17 @@
 ### Qualidade
 - Benchmark de segmentação por categoria de mão, com a pior primeiro, e meta de curto prazo de no máximo 5% da tinta fora da unha (#194)
 
+### Sobre o app
+- Nova seção "Créditos de terceiros" com o modelo de unhas (nail-color-studio, de Ferri Krisdiantoro), MediaPipe, TensorFlow Lite e as fontes; o repositório ganha `THIRD_PARTY_NOTICES.md` (#195)
+
+### Documentação
+- Primeira comparação do modelo YOLOv8 de unhas com o atual, só em teste: melhor nas fotos públicas, mas espalha mais na pele das amostras do app e a licença do YOLOv8 (AGPL-3.0) ainda precisa ser resolvida; nada muda no app (`docs/nail-segmentation-candidate.md`)
+
+### Ao vivo
+- As mensagens de falha deixam de falar em "foto" no ao vivo, como "Não consegui identificar uma unha nesta foto" (#193)
+
+## 1.0.25 — (versionCode 26) · teste fechado, 19/12/2026
+
 ### Foto e ao vivo
 - O polegar fica fora do preenchimento de buracos do #189: visto de lado, ele juntava a pele de cima à unha (#191)
 
