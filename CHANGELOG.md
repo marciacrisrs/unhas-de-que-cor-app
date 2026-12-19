@@ -5,6 +5,8 @@
 ### Ao vivo
 - As mensagens de falha deixam de falar em "foto" no ao vivo, como "Não consegui identificar uma unha nesta foto" (#193)
 
+## 1.0.25 — (versionCode 26) · teste fechado, 19/12/2026
+
 ### Foto e ao vivo
 - O polegar fica fora do preenchimento de buracos do #189: visto de lado, ele juntava a pele de cima à unha (#191)
 
