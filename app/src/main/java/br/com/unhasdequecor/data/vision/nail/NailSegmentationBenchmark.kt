@@ -22,7 +22,23 @@ data class NailSegmentationScore(
     }
 }
 
+/** Média de uma categoria de mão (tom de pele, luz, posição) no conjunto de teste. */
+data class NailSegmentationCategoryReport(
+    val category: String,
+    val photos: Int,
+    val meanIou: Float,
+    val meanOutsideRatio: Float,
+) {
+    val withinOutsideTarget: Boolean
+        get() = meanOutsideRatio <= NailSegmentationBenchmark.SHORT_TERM_MAX_OUTSIDE_RATIO
+}
+
 object NailSegmentationBenchmark {
+    const val SHORT_TERM_MAX_OUTSIDE_RATIO = 0f
+
+    /** Ainda sem implementação. */
+    fun byCategory(scores: List<Pair<String, NailSegmentationScore>>): List<NailSegmentationCategoryReport> = emptyList()
+
     /**
      * [prediction] and [reference] are row-major binary masks. Non-zero is
      * foreground. The two arrays must have the same dimensions.
